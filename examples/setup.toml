@@ -1,0 +1,7 @@
+schema-version = 1
+
+[setup]
+name = "demo"
+
+[update]
+retain-releases = 3

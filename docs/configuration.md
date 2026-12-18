@@ -1,5 +1,16 @@
 # Configuration
 
+## Validation scope
+
+`deploy-agent validate` supports the following initial subset. Both documents require integer `schema-version = 1`. Unknown fields and unsupported versions fail validation. The remaining lifecycle and environment features described below are planned.
+
+- [Application manifest](../examples/deploy-agent.toml) requires nonblank `application.name`, `runtime.provider` and a string array `process.web.command` starting with an executable name. Optional fields are `runtime.version` (string) and `process.web.health.path` (absolute path without query or fragment). Provider availability and executable existence are checked only in future deployment phases.
+- [Local setup](../examples/setup.toml) requires a nonblank `setup.name`. Optional `update.retain-releases` counts previous releases and must be at least one when supplied. Validation performs no cleanup.
+
+Schema versions describe format compatibility. Each file can change independently without a schema bump. Tracking applied revisions belongs to reconciliation. Parser diagnostics omit input excerpts to avoid disclosing values.
+
+## Configuration model
+
 The universal application manifest is `deploy-agent.toml`. It is the canonical, runtime-agnostic description of portable deployment intent: source identity, runtime provider, build/prepare steps, process command, health checks, proxy intent, and migration policy. It must not contain machine-local credentials.
 
 Runtime-native files remain owned by their providers. For the initial Python provider, `pyproject.toml` describes Python project metadata and dependencies and is not the agent's deployment manifest. A future PHP, Ruby, Node.js, or other provider may read its ecosystem's native files without changing the Deploy Agent contract.
