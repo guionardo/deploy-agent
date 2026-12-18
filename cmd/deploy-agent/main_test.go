@@ -17,7 +17,7 @@ func TestValidate(t *testing.T) {
 	}
 	app := read("examples/deploy-agent.toml")
 	setup := read("examples/setup.toml")
-	_, example, ok := strings.Cut(read("docs/configuration.md"), "```toml\n")
+	_, example, ok := strings.Cut(read("docs/configuration.md"), "```toml")
 	require.True(t, ok)
 	python, _, ok := strings.Cut(example, "```")
 	require.True(t, ok)
