@@ -31,4 +31,6 @@ The agent reads `deploy-agent.toml` for deployment behavior, while the selected 
 
 Environment resolution is explicit and ordered: validated setup values, secret references resolved by the secret store, declared dotenv files, then narrowly scoped inherited values. The implementation must define precedence, redaction, encoding, and whether a value is allowed in logs before accepting a manifest.
 
+Setup-scoped values are managed through the CLI rather than by editing vault files directly. For example, `deploy-agent env list`, `deploy-agent env set NAME VALUE`, and `deploy-agent env unset NAME` manage non-secret environment values. Secret commands such as `deploy-agent secret set NAME` and `deploy-agent secret unset NAME` operate on the encrypted vault; secret input should come from a prompt or standard input, and secret contents must never be printed. Listing secret names or revision metadata may be allowed, but listing secret values is not.
+
 Configuration and secret revisions are independent of application release revisions. Rotation must not require a new application release. Configuration changes must be reconciled atomically from the observer's perspective, with the old process retained until the new process passes its lifecycle gates.
