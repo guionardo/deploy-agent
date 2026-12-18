@@ -1,0 +1,27 @@
+# Qualification strategy
+
+These are future scenarios, not completed tests. A result must identify platform, version, inputs, evidence, and outcome.
+
+| ID | Scenario | Level | Requirements |
+|---|---|---|---|
+| QS-001 | Install, start, upgrade, and recover on Linux, Windows, and macOS. | System/manual | REQ-003, REQ-009 |
+| QS-002 | Run a generic executable through a provider contract. | Integration | REQ-004, REQ-005 |
+| QS-003 | Prepare Python with `uv`, inject environment, and run Django. | System | REQ-004, REQ-011 |
+| QS-004 | Run two independent setups on one host. | System | REQ-002, REQ-006 |
+| QS-005 | Install the same repository twice with separate state and secrets. | System | REQ-002 |
+| QS-006 | Pull and verify a release with no inbound administrative access. | Integration/system | REQ-001, REQ-007 |
+| QS-007 | Handle network unavailability and failed downloads. | Integration | REQ-001, REQ-008 |
+| QS-008 | Resume after agent crash and host reboot. | System | REQ-008, REQ-009 |
+| QS-009 | Handle failed dependency preparation, migration, health check, and activation. | System/manual | REQ-007, REQ-008, REQ-013 |
+| QS-010 | Restart a crashed process and avoid orphan processes. | Integration/system | REQ-009 |
+| QS-011 | Detect service and process identity failures. | System/manual | REQ-009 |
+| QS-012 | Resolve configuration, dotenv, and secret revisions safely. | Integration | REQ-006, REQ-011, REQ-012 |
+| QS-013 | Rotate, back up, restore, and recover secrets. | System/manual | REQ-012 |
+| QS-014 | Serialize concurrent administrative operations and reject unauthorized IPC. | Integration/system | REQ-015 |
+| QS-015 | Allocate loopback ports and report conflicts. | Integration | REQ-010 |
+| QS-016 | Drain HTTP requests while switching healthy releases. | System/manual | REQ-010 |
+| QS-017 | Back up and recover SQLite while distinguishing app rollback from data recovery. | System/manual | REQ-013 |
+| QS-018 | Emit structured logs and optional OpenTelemetry signals without secret leakage. | Integration | REQ-014 |
+| QS-019 | Verify Apache-2.0 notices and dependency attribution. | Manual | REQ-016 |
+
+Unit tests should cover parsing, validation, state transitions, path safety, policy decisions, and redaction. Integration tests should cover providers, process supervision, IPC, proxy behavior, and secret-store adapters. System tests should use real OS service/process behavior on all three platforms. Manual qualification covers recovery, privilege boundaries, migrations, and operator-visible evidence.
