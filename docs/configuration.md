@@ -6,6 +6,8 @@ Runtime-native files remain owned by their providers. For the initial Python pro
 
 The local `setup.toml` describes installation-specific values: setup identity, directories, service integration, source credentials references, port policy, resource limits, secret-store location, and local administrative policy. It is not copied from a release.
 
+Release retention is also setup-local. For example, `[update].retain-releases = 3` keeps the active release plus up to three previous releases as rollback backups. Cleanup must preserve active, candidate, and recovery-referenced releases, and retention does not include persistent application data.
+
 A minimal deployment manifest may look like:
 
 ```toml
