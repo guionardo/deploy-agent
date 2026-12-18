@@ -25,11 +25,11 @@ stateDiagram-v2
   Reconfiguring --> Failed: invalid settings or unavailable secrets
   Downloading --> Preparing: archive verified
   Preparing --> Candidate: runtime and hooks succeed
-  Candidate --> Switching: health gate passes
+  Candidate --> Switching: application and required dependencies ready
   Switching --> Draining: proxy switches traffic
   Draining --> Active: previous process drained if present
   Active --> Discovering: poll or local revision change
-  Candidate --> Failed: readiness check fails
+  Candidate --> Failed: readiness fails or required check times out
   Preparing --> Failed: error
   Switching --> Recovery: activation error
   Recovery --> Active: safe recovery succeeds
@@ -41,6 +41,18 @@ stateDiagram-v2
 The desired state comes from the authorized source and local configuration. The observed state comes from files, process supervision, health checks, proxy state, and persistent data metadata. The reconciler records phase transitions before and after side effects so an agent crash can resume or enter an explicit recovery state.
 
 A candidate is prepared while the previous release remains active. Activation requires verified source identity, successful preparation, health evidence, and a policy decision about migrations. Maintenance mode and graceful request draining are lifecycle operations, not assumptions that every application can be rolled back safely.
+
+### Lifecycle events
+
+The agent writes a structured local log entry for every state transition. It also records significant events within a state, including discovery of a new authorized digest, changes to environment or secret revisions, update attempts, process starts, stops, crashes and restarts, rollback and recovery. Distinguish requests from successful or failed outcomes. Repeated polls of an unchanged digest must not announce another release.
+
+The observability component can publish the same sanitized events as described in [ADR-0014](adr/0014-observability-and-opentelemetry.md). Local logging remains available when export is disabled or unavailable.
+
+### Dependency readiness
+
+Use [optional dependency checks](configuration.md#proposed-dependency-checks) for both new releases and replacement processes after local changes. A failed required check blocks the switch. Keep the previous process serving while healthy and authorized. A warning alone permits activation.
+
+During normal operation, report dependency degradation and recovery separately from process liveness. A database outage alone must not trigger repeated process restarts. Record changes in check status, including recovery, without repeating identical alerts on each poll.
 
 ### Discovery and revision checks
 

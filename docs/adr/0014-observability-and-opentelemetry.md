@@ -11,6 +11,12 @@ Operators need structured evidence for reconciliation, process, health, and reco
 
 Emit structured local logs and make OpenTelemetry optional. Signal schemas, exporters, retention, and secret redaction remain implementation work.
 
+### Proposed event contract
+
+Record [lifecycle events](../deployment-lifecycle.md#lifecycle-events) locally before optional publication. Include a UTC timestamp, event type, setup ID, operation ID, outcome and sanitized reason. Include previous and next states, release digest and opaque revision IDs when applicable. Correlate related events across discovery, activation and recovery using the operation ID.
+
+Exclude environment values, secrets, raw command arguments and probe payloads from both destinations. Bound export queues and retries. Export failure must neither block deployment nor suppress local records.
+
 ## Consequences
 
 Observability must work without a central service and must not make external telemetry a deployment prerequisite.

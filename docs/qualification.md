@@ -21,7 +21,8 @@ These are future scenarios, not completed tests. A result must identify platform
 | QS-015 | Allocate loopback ports and report conflicts. | Integration | REQ-010 |
 | QS-016 | Drain HTTP requests while switching healthy releases. | System/manual | REQ-010 |
 | QS-017 | Back up and recover SQLite while distinguishing app rollback from data recovery. | System/manual | REQ-013 |
-| QS-018 | Emit structured logs and optional OpenTelemetry signals without secret leakage. | Integration | REQ-014 |
+| QS-018 | Verify correlated local lifecycle records with export disabled, enabled and offline. Check redaction, failed and successful operations, and no duplicate discovery on unchanged polls. | Integration | REQ-014 |
 | QS-019 | Verify Apache-2.0 notices and dependency attribution. | Manual | REQ-016 |
+| QS-020 | Exercise disabled, required and advisory checks on deployment and reconfiguration. Simulate database and broker timeouts, missing paths, denied reads or writes and low disk space. Verify switch decisions, safe probe cleanup, redacted outage and recovery events and no restart loop. | Integration/system | REQ-010, REQ-014 |
 
 Unit tests should cover parsing, validation, state transitions, path safety, policy decisions, and redaction. Integration tests should cover providers, process supervision, IPC, proxy behavior, and secret-store adapters. System tests should use real OS service/process behavior on all three platforms. Manual qualification covers recovery, privilege boundaries, migrations, and operator-visible evidence.
