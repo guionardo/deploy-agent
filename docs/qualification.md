@@ -15,7 +15,7 @@ These are future scenarios, not completed tests. A result must identify platform
 | QS-009 | Handle failed dependency preparation, migration, health check, and activation; retain bounded rollback releases without deleting active or recovery-referenced data. | System/manual | REQ-007, REQ-008, REQ-013 |
 | QS-010 | Restart a crashed process and avoid orphan processes. | Integration/system | REQ-009 |
 | QS-011 | Detect service and process identity failures. | System/manual | REQ-009 |
-| QS-012 | Resolve configuration, dotenv, and secret revisions safely. | Integration | REQ-006, REQ-011, REQ-012 |
+| QS-012 | Manage environment values and secrets through setup-scoped CLI commands, reject secret-value disclosure, and resolve configuration, dotenv, and secret revisions safely. | Integration | REQ-006, REQ-011, REQ-012 |
 | QS-013 | Rotate, back up, restore, and recover secrets. | System/manual | REQ-012 |
 | QS-014 | Serialize concurrent administrative operations and reject unauthorized IPC. | Integration/system | REQ-015 |
 | QS-015 | Allocate loopback ports and report conflicts. | Integration | REQ-010 |
