@@ -1,8 +1,31 @@
 # Configuration
 
-The universal application manifest is `deploy-agent.toml`. It describes portable application intent: source identity, runtime provider, build/prepare steps, process command, health checks, proxy intent, and migration policy. It must not contain machine-local credentials.
+The universal application manifest is `deploy-agent.toml`. It is the canonical, runtime-agnostic description of portable deployment intent: source identity, runtime provider, build/prepare steps, process command, health checks, proxy intent, and migration policy. It must not contain machine-local credentials.
+
+Runtime-native files remain owned by their providers. For the initial Python provider, `pyproject.toml` describes Python project metadata and dependencies and is not the agent's deployment manifest. A future PHP, Ruby, Node.js, or other provider may read its ecosystem's native files without changing the Deploy Agent contract.
 
 The local `setup.toml` describes installation-specific values: setup identity, directories, service integration, source credentials references, port policy, resource limits, secret-store location, and local administrative policy. It is not copied from a release.
+
+A minimal deployment manifest may look like:
+
+```toml
+schema-version = 1
+
+[application]
+name = "my-app"
+
+[runtime]
+provider = "python-uv"
+version = "3.13"
+
+[process.web]
+command = ["uv", "run", "gunicorn", "app.wsgi"]
+
+[process.web.health]
+path = "/health"
+```
+
+The agent reads `deploy-agent.toml` for deployment behavior, while the selected runtime provider may read `pyproject.toml`, `composer.json`, `package.json`, or another native project file for runtime-specific metadata. These files must not silently override the universal deployment contract; precedence and conflicts must be validated explicitly.
 
 Environment resolution is explicit and ordered: validated setup values, secret references resolved by the secret store, declared dotenv files, then narrowly scoped inherited values. The implementation must define precedence, redaction, encoding, and whether a value is allowed in logs before accepting a manifest.
 
