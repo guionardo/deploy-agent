@@ -47,22 +47,22 @@ jobs:
                   if filename.endswith(".md"):
                       markdown_files.append(os.path.join(directory, filename))
 
-          link_pattern = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+          link_pattern = re.compile(r"!?[[^]]*](([^)]+))")
           for filename in markdown_files:
               with open(filename, encoding="utf-8") as handle:
                   content = handle.read()
 
-              if content.count("\\`\\`\\`") % 2:
+              if content.count('```') % 2:
                   errors.append(f"{os.path.relpath(filename, root)}: unclosed fenced block")
 
               in_mermaid = False
               mermaid_lines = []
               for line_number, line in enumerate(content.splitlines(), 1):
-                  if line.strip().lower() == "\`\`\`mermaid":
+                  if line.strip().lower() == '```mermaid':
                       in_mermaid = True
                       mermaid_lines = []
-                  elif in_mermaid and line.strip() == "\`\`\`":
-                      if not any(token in "\\n".join(mermaid_lines) for token in (
+                  elif in_mermaid and line.strip() == '```':
+                      if not any(token in "\n".join(mermaid_lines) for token in (
                           "flowchart", "graph ", "stateDiagram", "erDiagram"
                       )):
                           errors.append(
@@ -85,7 +85,7 @@ jobs:
                       )
 
           if errors:
-              print("\\n".join(errors))
+              print("\n".join(errors))
               sys.exit(1)
 
           print(f"Validated {len(markdown_files)} Markdown files and their local links.")
