@@ -9,6 +9,28 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestReconcile(t *testing.T) {
+	t.Chdir(t.TempDir())
+	const pin = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+	require.NoError(t, os.WriteFile("setup.toml", []byte("schema-version=1\n[setup]\nname='demo'\n[source]\nsha256='"+pin+"'"), 0600))
+	require.NoError(t, os.WriteFile("artifact", []byte("abc"), 0600))
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"status"}, "missing"},
+		{[]string{"reconcile", "--artifact", "artifact"}, "staged"},
+		{[]string{"status"}, "staged"},
+	} {
+		cmd := rootCommand()
+		var output bytes.Buffer
+		cmd.SetOut(&output)
+		cmd.SetArgs(tc.args)
+		require.NoError(t, cmd.Execute())
+		require.Equal(t, tc.want+" "+pin+"\n", output.String())
+	}
+}
+
 func TestValidate(t *testing.T) {
 	read := func(path string) string {
 		b, err := os.ReadFile("../../" + path)

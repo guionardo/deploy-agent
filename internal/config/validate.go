@@ -1,6 +1,8 @@
 package config
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
@@ -23,6 +25,7 @@ type manifest struct {
 }
 
 type installation struct {
+	Source        *struct{ SHA256 string }
 	SchemaVersion int `toml:"schema-version"`
 	Setup         struct{ Name string }
 	Update        struct {
@@ -60,20 +63,33 @@ func Validate(manifestPath, setupPath string) error {
 			return errors.New("manifest: process.web.health.path must be an absolute URL path")
 		}
 	}
+	_, err := LoadSetup(setupPath)
+	return err
+}
+
+// LoadSetup validates local policy and returns the optional artifact pin.
+func LoadSetup(setupPath string) (string, error) {
 	var local installation
 	if err := decode(setupPath, &local); err != nil {
-		return fmt.Errorf("setup: %w", err)
+		return "", fmt.Errorf("setup: %w", err)
 	}
 	if local.SchemaVersion != 1 {
-		return errors.New("setup: schema-version must be 1")
+		return "", errors.New("setup: schema-version must be 1")
 	}
 	if strings.TrimSpace(local.Setup.Name) == "" {
-		return errors.New("setup: setup.name is required")
+		return "", errors.New("setup: setup.name is required")
 	}
 	if n := local.Update.Retain; n != nil && *n < 1 {
-		return errors.New("setup: update.retain-releases must be positive")
+		return "", errors.New("setup: update.retain-releases must be positive")
 	}
-	return nil
+	if local.Source == nil {
+		return "", nil
+	}
+	digest, err := hex.DecodeString(local.Source.SHA256)
+	if err != nil || len(digest) != sha256.Size {
+		return "", errors.New("setup: source.sha256 requires 64 hexadecimal digits")
+	}
+	return hex.EncodeToString(digest), nil
 }
 
 func decode(path string, dst any) error {

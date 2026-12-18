@@ -1,5 +1,15 @@
 # Deployment lifecycle
 
+## Local staging
+
+The first reconciliation step uses the local SHA-256 pin as persistent desired state. Each invocation derives observed state by checking the corresponding file in `.deploy-agent/`. Status is read-only. Both `missing` and `staged` are successful observations. A corrupt file causes an error and requires operator investigation.
+
+Reconciliation copies a regular local file to a unique temporary file, verifies its digest, syncs and closes it, then publishes by hard link without replacing an existing artifact. This requires a filesystem supporting hard links. A retry verifies the published file even if the original source disappeared. Interrupted copies are ignored and retried from scratch. Orphaned temporary files and old digests may consume space until manually cleaned up with the agent stopped.
+
+This step covers part of REQ-007 and REQ-008. Extraction, publisher authentication, activation, the durable phase journal and automated retention remain future work. Staging leaves application data untouched.
+
+## Proposed full lifecycle
+
 ```mermaid
 stateDiagram-v2
   [*] --> Idle

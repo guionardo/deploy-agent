@@ -6,6 +6,7 @@
 *.out
 
 # Local configuration and secrets
+.deploy-agent/
 *.local.toml
 *.secret.toml
 .env
