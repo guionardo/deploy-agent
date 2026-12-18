@@ -1,0 +1,36 @@
+# Configuration
+
+The universal application manifest is `deploy-agent.toml`. It is the canonical, runtime-agnostic description of portable deployment intent: source identity, runtime provider, build/prepare steps, process command, health checks, proxy intent, and migration policy. It must not contain machine-local credentials.
+
+Runtime-native files remain owned by their providers. For the initial Python provider, `pyproject.toml` describes Python project metadata and dependencies and is not the agent's deployment manifest. A future PHP, Ruby, Node.js, or other provider may read its ecosystem's native files without changing the Deploy Agent contract.
+
+The local `setup.toml` describes installation-specific values: setup identity, directories, service integration, source credentials references, port policy, resource limits, secret-store location, and local administrative policy. It is not copied from a release.
+
+Release retention is also setup-local. For example, `[update].retain-releases = 3` keeps the active release plus up to three previous releases as rollback backups. Cleanup must preserve active, candidate, and recovery-referenced releases, and retention does not include persistent application data.
+
+A minimal deployment manifest may look like:
+
+```toml
+schema-version = 1
+
+[application]
+name = "my-app"
+
+[runtime]
+provider = "python-uv"
+version = "3.13"
+
+[process.web]
+command = ["uv", "run", "gunicorn", "app.wsgi"]
+
+[process.web.health]
+path = "/health"
+```
+
+The agent reads `deploy-agent.toml` for deployment behavior, while the selected runtime provider may read `pyproject.toml`, `composer.json`, `package.json`, or another native project file for runtime-specific metadata. These files must not silently override the universal deployment contract; precedence and conflicts must be validated explicitly.
+
+Environment resolution is explicit and ordered: validated setup values, secret references resolved by the secret store, declared dotenv files, then narrowly scoped inherited values. The implementation must define precedence, redaction, encoding, and whether a value is allowed in logs before accepting a manifest.
+
+Setup-scoped values are managed through the CLI rather than by editing vault files directly. For example, `deploy-agent env list`, `deploy-agent env set NAME VALUE`, and `deploy-agent env unset NAME` manage non-secret environment values. Secret commands such as `deploy-agent secret set NAME` and `deploy-agent secret unset NAME` operate on the encrypted vault; secret input should come from a prompt or standard input, and secret contents must never be printed. Listing secret names or revision metadata may be allowed, but listing secret values is not.
+
+Configuration and secret revisions are independent of application release revisions. Rotation must not require a new application release. Configuration changes must be reconciled atomically from the observer's perspective, with the old process retained until the new process passes its lifecycle gates.
