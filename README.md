@@ -2,7 +2,7 @@
 
 One setup. One agent. One application.
 
-Deploy Agent is a cross-platform, pull-based deployment and application lifecycle agent under development. The first CLI command validates configuration locally. It never starts a process, downloads a release, or reads a secret store.
+Deploy Agent is a cross-platform, pull-based deployment and application lifecycle agent under development. The CLI validates configuration and stages local artifacts. It never starts a process, downloads a release, or reads a secret store.
 
 ## Validate a setup
 
@@ -13,6 +13,18 @@ go run ./cmd/deploy-agent validate --manifest examples/deploy-agent.toml --setup
 ```
 
 By default, `validate` reads `deploy-agent.toml` and `setup.toml` from the working directory. Invalid input returns a nonzero exit status. See the [supported fields](docs/configuration.md#validation-scope).
+
+## Stage a local artifact
+
+In a dedicated setup directory, add a trusted [SHA-256 pin](docs/configuration.md#local-artifact) to `setup.toml`. With the CLI built and on your PATH, run the following commands.
+
+```sh
+deploy-agent status
+deploy-agent reconcile --artifact release.zip
+deploy-agent status
+```
+
+The expected transition on a fresh setup is from `missing` to `staged`. The file remains opaque. See the [recovery and storage limits](docs/deployment-lifecycle.md#local-staging).
 
 Read the [project vision](docs/vision.md), [requirements](docs/requirements.md), and [architecture](docs/architecture.md) first. Contributors should read [AGENTS.md](AGENTS.md) and the relevant [ADRs](docs/adr/README.md) before implementation work.
 

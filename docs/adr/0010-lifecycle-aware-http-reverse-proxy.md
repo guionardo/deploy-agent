@@ -17,4 +17,4 @@ Proxy behavior becomes part of deployment correctness and security. TLS/tunnel o
 
 ## Qualification
 
-[QS-015](../qualification.md) and [QS-016](../qualification.md).
+[QS-015](../qualification.md), [QS-016](../qualification.md) and [QS-020](../qualification.md).

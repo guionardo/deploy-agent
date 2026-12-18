@@ -9,6 +9,26 @@
 
 Schema versions describe format compatibility. Each file can change independently without a schema bump. Tracking applied revisions belongs to reconciliation. Parser diagnostics omit input excerpts to avoid disclosing values.
 
+## Local artifact
+
+The optional `[source]` table in `setup.toml` must contain `sha256` as a string of 64 hexadecimal digits. Both `status` and `reconcile` require it. Obtain the digest through an independently trusted channel. A checksum supplied by an untrusted release cannot establish publisher identity. Only the local operator controls this pin.
+
+Use a separate private directory for each setup. Both commands accept `--setup PATH` and store artifacts beside that file under `.deploy-agent/`. The `--artifact` path is relative to the current working directory unless absolute.
+
+## Proposed dependency checks
+
+Checks are opt-in and outside the current v1 validator. The application manifest may declare logical dependencies and the capability each needs. The local setup authorizes each target, binds addresses, paths and secret references, and sets timeouts, intervals, thresholds and severity. A release cannot independently select arbitrary hosts, filesystem paths or executable probes.
+
+| Dependency | Evidence to collect |
+|---|---|
+| Database | Establish an authenticated connection and optionally run a bounded, read-only ping. |
+| Message broker | Verify connectivity and the required protocol handshake without publishing or consuming messages. |
+| Filesystem | Check existence, expected file or directory type, read access, write access and minimum free bytes on the target volume as configured. |
+
+Run probes with the application's effective permissions. For directory write checks, create an exclusive temporary file and remove only that file. Never truncate existing data. Report cleanup errors. Use the application's own readiness endpoint when the agent cannot safely reproduce the required identity or access.
+
+Each enabled check has a deadline and an explicit policy. A required check must succeed before activation. An advisory failure emits a warning. Limit retries and redact credentials, connection strings and raw responses. See the [lifecycle rules](deployment-lifecycle.md#dependency-readiness).
+
 ## Configuration model
 
 The universal application manifest is `deploy-agent.toml`. It is the canonical, runtime-agnostic description of portable deployment intent: source identity, runtime provider, build/prepare steps, process command, health checks, proxy intent, and migration policy. It must not contain machine-local credentials.

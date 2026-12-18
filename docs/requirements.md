@@ -15,11 +15,11 @@ Requirement IDs are stable. A requirement is not a claim that implementation or 
 | REQ-007 | Prepare and activate releases without making partial release trees active. | QS-006, QS-009 | [ADR-0007](adr/0007-immutable-releases.md) |
 | REQ-008 | Persist reconciliation state and recover from interrupted operations. | QS-008, QS-009 | [ADR-0008](adr/0008-persistent-reconciliation-state-machine.md) |
 | REQ-009 | Supervise application processes natively on all first-class platforms. | QS-010, QS-011 | [ADR-0009](adr/0009-native-process-supervision.md) |
-| REQ-010 | Provide lifecycle-aware HTTP proxying, health checks, and request draining. | QS-015, QS-016 | [ADR-0010](adr/0010-lifecycle-aware-http-reverse-proxy.md) |
+| REQ-010 | Provide lifecycle-aware HTTP proxying, application health checks, optional dependency checks, and request draining. | QS-015, QS-016, QS-020 | [ADR-0010](adr/0010-lifecycle-aware-http-reverse-proxy.md) |
 | REQ-011 | Resolve and inject environment variables and dotenv files safely. | QS-003, QS-012 | [ADR-0011](adr/0011-environment-resolution-and-injection.md) |
 | REQ-012 | Store local secrets encrypted and support rotation and recovery. | QS-013 | [ADR-0012](adr/0012-encrypted-local-secret-store.md) |
 | REQ-013 | Separate application rollback from persistent-data recovery. | QS-009, QS-017 | [ADR-0013](adr/0013-persistent-data-and-deployment-recovery.md) |
-| REQ-014 | Emit structured logs and optionally integrate OpenTelemetry. | QS-018 | [ADR-0014](adr/0014-observability-and-opentelemetry.md) |
+| REQ-014 | Log lifecycle transitions and outcomes locally and support optional event publication through observability, including OpenTelemetry. | QS-018, QS-020 | [ADR-0014](adr/0014-observability-and-opentelemetry.md) |
 | REQ-015 | Authenticate and authorize local administrative requests. | QS-014 | [ADR-0015](adr/0015-source-trust-and-execution-security.md) |
 | REQ-016 | Distribute the project under Apache-2.0. | QS-019 | [ADR-0016](adr/0016-apache-2-0-licensing.md) |
 

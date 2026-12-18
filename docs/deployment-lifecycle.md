@@ -1,23 +1,70 @@
 # Deployment lifecycle
 
+## Local staging
+
+The first reconciliation step uses the local SHA-256 pin as persistent desired state. Each invocation derives observed state by checking the corresponding file in `.deploy-agent/`. Status is read-only. Both `missing` and `staged` are successful observations. A corrupt file causes an error and requires operator investigation.
+
+Reconciliation copies a regular local file to a unique temporary file, verifies its digest, syncs and closes it, then publishes by hard link without replacing an existing artifact. This requires a filesystem supporting hard links. A retry verifies the published file even if the original source disappeared. Interrupted copies are ignored and retried from scratch. Orphaned temporary files and old digests may consume space until manually cleaned up with the agent stopped.
+
+This step covers part of REQ-007 and REQ-008. Extraction, publisher authentication, activation, the durable phase journal and automated retention remain future work. Staging leaves application data untouched.
+
+## Proposed full lifecycle
+
 ```mermaid
 stateDiagram-v2
   [*] --> Idle
   Idle --> Discovering: poll
-  Discovering --> Downloading: authorized release found
+  Discovering --> Active: healthy and fully up to date
+  Discovering --> Active: source offline, healthy, no local changes
+  Discovering --> Recovery: current release unhealthy
+  Discovering --> Downloading: new authorized digest
+  Discovering --> Failed: source offline and no active release
+  Discovering --> Reconfiguring: healthy release, local revisions changed
+  Reconfiguring --> Active: agent settings applied safely
+  Reconfiguring --> Candidate: replacement started on same release
+  Reconfiguring --> Failed: invalid settings or unavailable secrets
   Downloading --> Preparing: archive verified
   Preparing --> Candidate: runtime and hooks succeed
-  Candidate --> Switching: health gate passes
+  Candidate --> Switching: application and required dependencies ready
   Switching --> Draining: proxy switches traffic
-  Draining --> Active: old process drained
-  Active --> Discovering: next poll
+  Draining --> Active: previous process drained if present
+  Active --> Discovering: poll or local revision change
+  Candidate --> Failed: readiness fails or required check times out
   Preparing --> Failed: error
   Switching --> Recovery: activation error
   Recovery --> Active: safe recovery succeeds
   Recovery --> Maintenance: no safe recovery
   Failed --> Discovering: retry policy
+  Failed --> Recovery: previous process unsafe to serve
 ```
 
 The desired state comes from the authorized source and local configuration. The observed state comes from files, process supervision, health checks, proxy state, and persistent data metadata. The reconciler records phase transitions before and after side effects so an agent crash can resume or enter an explicit recovery state.
 
 A candidate is prepared while the previous release remains active. Activation requires verified source identity, successful preparation, health evidence, and a policy decision about migrations. Maintenance mode and graceful request draining are lifecycle operations, not assumptions that every application can be rolled back safely.
+
+### Lifecycle events
+
+The agent writes a structured local log entry for every state transition. It also records significant events within a state, including discovery of a new authorized digest, changes to environment or secret revisions, update attempts, process starts, stops, crashes and restarts, rollback and recovery. Distinguish requests from successful or failed outcomes. Repeated polls of an unchanged digest must not announce another release.
+
+The observability component can publish the same sanitized events as described in [ADR-0014](adr/0014-observability-and-opentelemetry.md). Local logging remains available when export is disabled or unavailable.
+
+### Dependency readiness
+
+Use [optional dependency checks](configuration.md#proposed-dependency-checks) for both new releases and replacement processes after local changes. A failed required check blocks the switch. Keep the previous process serving while healthy and authorized. A warning alone permits activation.
+
+During normal operation, report dependency degradation and recovery separately from process liveness. A database outage alone must not trigger repeated process restarts. Record changes in check status, including recovery, without repeating identical alerts on each poll.
+
+### Discovery and revision checks
+
+Compare the authorized release digest with the digest serving traffic. A tag can move, and a staged artifact alone cannot establish that a release is active. Track the effective [configuration and secret revisions](configuration.md#configuration-model) independently of the digest. Persist only opaque revision identifiers for secrets. Never include their values in logs, diagnostics or recovery records.
+
+- If the active application is unhealthy, enter `Recovery` before applying changes, even when discovery is offline.
+- If the source is unavailable, alert and schedule another poll. A healthy process can keep serving while the remote version is unknown. Continue checking local revisions against the last verified active release if local policy still authorizes it. Without an active release, retry discovery without activating unverified content.
+- A new authorized digest starts the release flow. Prepare the candidate with the desired local revisions so simultaneous changes require only one switch.
+- With the same digest, a healthy process and matching revisions, return directly to `Active`. Skip downloads, hooks, migrations and restarts.
+
+### Local changes on the same release
+
+Enter `Reconfiguring` when either local revision changes. Validate the settings and resolve required secrets before applying changes. An agent-only change such as a polling interval can take effect without restarting the application. For a changed process environment or a rotated injected secret, start a replacement from the same verified release. Skip release downloads, deployment hooks and migrations. Use the usual readiness, switch and drain steps.
+
+Record the revisions as applied only after the change succeeds. On validation, secret resolution or readiness failure, keep the previous applied revisions, report the failed attempt and retry according to policy. Keep the previous process serving only while healthy and authorized. If revocation or another policy prevents continued use, enter recovery or maintenance.
