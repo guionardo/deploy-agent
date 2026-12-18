@@ -12,7 +12,7 @@ These are future scenarios, not completed tests. A result must identify platform
 | QS-006 | Pull and verify a release with no inbound administrative access. | Integration/system | REQ-001, REQ-007 |
 | QS-007 | Handle network unavailability and failed downloads. | Integration | REQ-001, REQ-008 |
 | QS-008 | Resume after agent crash and host reboot. | System | REQ-008, REQ-009 |
-| QS-009 | Handle failed dependency preparation, migration, health check, and activation. | System/manual | REQ-007, REQ-008, REQ-013 |
+| QS-009 | Handle failed dependency preparation, migration, health check, and activation; retain bounded rollback releases without deleting active or recovery-referenced data. | System/manual | REQ-007, REQ-008, REQ-013 |
 | QS-010 | Restart a crashed process and avoid orphan processes. | Integration/system | REQ-009 |
 | QS-011 | Detect service and process identity failures. | System/manual | REQ-009 |
 | QS-012 | Resolve configuration, dotenv, and secret revisions safely. | Integration | REQ-006, REQ-011, REQ-012 |
