@@ -23,4 +23,5 @@ These choices guide the first implementation PR. They do not add dependencies to
 | CLI | Cobra, pflag, mousetrap (Windows) | Apache-2.0, BSD-3-Clause, Apache-2.0 respectively |
 | Configuration | go-toml/v2 | MIT |
 | Setup lock | golang.org/x/sys (Unix flock and Windows LockFileEx) | BSD-3-Clause |
+| CI only | [GoHawk v0.8.1](https://github.com/kojah/gohawk/tree/v0.8.1) via versioned go run | MIT |
 | Tests | Testify, go.yaml.in/yaml/v3 | MIT, MIT and Apache-2.0 respectively |

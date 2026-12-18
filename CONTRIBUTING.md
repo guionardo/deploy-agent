@@ -10,4 +10,6 @@ Documentation changes should link requirements to qualification scenarios and AD
 
 ## Before opening a pull request
 
+Run `go run github.com/kojah/gohawk@v0.8.1 ./...` from the module root to reproduce the [GoHawk](https://gohawk.dev/) checks for resource lifetimes and concurrency. CI runs the same command on Linux, Windows and macOS to cover platform-specific code. Keep the version in sync with the Go workflow.
+
 Run the checks appropriate to the change. For Go changes, run formatting, tests, race detection, `go vet`, and vulnerability checks. For documentation changes, run `git diff --check` and validate Markdown, links, and Mermaid where tools are available. Include limitations and unverified behavior in the PR description.
