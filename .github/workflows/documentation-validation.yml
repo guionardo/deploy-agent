@@ -47,7 +47,7 @@ jobs:
                   if filename.endswith(".md"):
                       markdown_files.append(os.path.join(directory, filename))
 
-          link_pattern = re.compile(r"!?[[^]]*](([^)]+))")
+          link_pattern = re.compile(r'!?\[[^]]*\]\(([^)]+)\)')
           for filename in markdown_files:
               with open(filename, encoding="utf-8") as handle:
                   content = handle.read()
