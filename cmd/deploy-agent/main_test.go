@@ -74,3 +74,37 @@ func TestValidate(t *testing.T) {
 		})
 	}
 }
+
+func TestSetupValuesAndSecrets(t *testing.T) {
+	t.Chdir(t.TempDir())
+	setup := "schema-version=1\n[setup]\nname='demo'\n"
+	require.NoError(t, os.WriteFile("setup.toml", []byte(setup), 0600))
+
+	cmd := rootCommand()
+	cmd.SetArgs([]string{"env", "set", "PUBLIC_URL", "https://example.test"})
+	require.NoError(t, cmd.Execute())
+
+	cmd = rootCommand()
+	cmd.SetArgs([]string{"secret", "set", "API_TOKEN"})
+	cmd.SetIn(strings.NewReader("not-for-output\n"))
+	require.NoError(t, cmd.Execute())
+
+	var output bytes.Buffer
+	cmd = rootCommand()
+	cmd.SetOut(&output)
+	cmd.SetArgs([]string{"env", "list"})
+	require.NoError(t, cmd.Execute())
+	require.Equal(t, "PUBLIC_URL=https://example.test\n", output.String())
+
+	output.Reset()
+	cmd = rootCommand()
+	cmd.SetOut(&output)
+	cmd.SetArgs([]string{"secret", "list"})
+	require.NoError(t, cmd.Execute())
+	require.Equal(t, "API_TOKEN\n", output.String())
+	require.NotContains(t, output.String(), "not-for-output")
+
+	cmd = rootCommand()
+	cmd.SetArgs([]string{"secret", "unset", "API_TOKEN"})
+	require.NoError(t, cmd.Execute())
+}
