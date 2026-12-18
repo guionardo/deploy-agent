@@ -5,7 +5,7 @@
 `deploy-agent validate` supports the following initial subset. Both documents require integer `schema-version = 1`. Unknown fields and unsupported versions fail validation. The remaining lifecycle and environment features described below are planned.
 
 - [Application manifest](../examples/deploy-agent.toml) requires nonblank `application.name`, `runtime.provider` and a string array `process.web.command` starting with an executable name. Optional fields are `runtime.version` (string) and `process.web.health.path` (absolute path without query or fragment). Provider availability and executable existence are checked only in future deployment phases.
-- [Local setup](../examples/setup.toml) requires a nonblank `setup.name`. Optional `update.retain-releases` counts previous releases and must be at least one when supplied. Validation performs no cleanup.
+- [Local setup](../examples/setup.toml) requires a nonblank `setup.name`. Optional `update.retain-releases` counts previous releases and must be at least one when supplied. Optional `[secrets]` selects `file` (default) or `os`; the latter uses the host credential store with its configured service and account. Validation performs no cleanup.
 
 Schema versions describe format compatibility. Each file can change independently without a schema bump. Tracking applied revisions belongs to reconciliation. Parser diagnostics omit input excerpts to avoid disclosing values.
 
@@ -37,6 +37,11 @@ Runtime-native files remain owned by their providers. For the initial Python pro
 
 The local `setup.toml` describes installation-specific values: setup identity, directories, service integration, source credentials references, port policy, resource limits, secret-store location, and local administrative policy. It is not copied from a release.
 
+The default `file` provider stores the encrypted vault and protected key file
+under `.deploy-agent/<setup-name>/`. The `os` provider stores the master key in
+the host credential store and fails explicitly when that store is unavailable.
+It never falls back silently to a file.
+
 Release retention is also setup-local. For example, `[update].retain-releases = 3` keeps the active release plus up to three previous releases as rollback backups. Cleanup must preserve active, candidate, and recovery-referenced releases, and retention does not include persistent application data.
 
 A minimal deployment manifest may look like:
@@ -61,6 +66,8 @@ path = "/health"
 The agent reads `deploy-agent.toml` for deployment behavior, while the selected runtime provider may read `pyproject.toml`, `composer.json`, `package.json`, or another native project file for runtime-specific metadata. These files must not silently override the universal deployment contract; precedence and conflicts must be validated explicitly.
 
 Environment resolution is explicit and ordered: validated setup values, secret references resolved by the secret store, declared dotenv files, then narrowly scoped inherited values. The implementation must define precedence, redaction, encoding, and whether a value is allowed in logs before accepting a manifest.
+
+The encrypted vault uses `gs-secrets v0.6.0` through its Go library. Secret values are never accepted as command-line arguments, and `secret list` returns names only.
 
 Setup-scoped values are managed through the CLI rather than by editing vault files directly. For example, `deploy-agent env list`, `deploy-agent env set NAME VALUE`, and `deploy-agent env unset NAME` manage non-secret environment values. Secret commands such as `deploy-agent secret set NAME` and `deploy-agent secret unset NAME` operate on the encrypted vault; secret input should come from a prompt or standard input, and secret contents must never be printed. Listing secret names or revision metadata may be allowed, but listing secret values is not.
 
