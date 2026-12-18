@@ -6,7 +6,7 @@ Deploy Agent is a cross-platform, pull-based deployment and application lifecycl
 
 ## Validate a setup
 
-With Go 1.27 or later, run this from the repository root.
+With Go 1.27.5 or later, run this from the repository root.
 
 ```sh
 go run ./cmd/deploy-agent validate --manifest examples/deploy-agent.toml --setup examples/setup.toml
@@ -24,7 +24,7 @@ deploy-agent reconcile --artifact release.zip
 deploy-agent status
 ```
 
-The expected transition on a fresh setup is from `missing` to `staged`. The file remains opaque. See the [recovery and storage limits](docs/deployment-lifecycle.md#local-staging).
+The expected transition on a fresh setup is from `missing` to `staged`. After interruption, repeat the same reconcile command. The agent checks the stored bytes before resuming. See [staging recovery](docs/deployment-lifecycle.md#local-staging).
 
 Read the [project vision](docs/vision.md), [requirements](docs/requirements.md), and [architecture](docs/architecture.md) first. Contributors should read [AGENTS.md](AGENTS.md) and the relevant [ADRs](docs/adr/README.md) before implementation work.
 

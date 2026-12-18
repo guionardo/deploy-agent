@@ -9,7 +9,7 @@ Pull deployment and host crashes require durable knowledge of desired, observed,
 
 ## Decision
 
-Propose a persistent, idempotent reconciler with explicit phases, attempts, evidence, and recovery states. Storage format and transaction boundary are deferred.
+Propose a persistent, idempotent reconciler with explicit phases, attempts, evidence, and recovery states. [Local staging](../deployment-lifecycle.md#local-staging) uses a versioned JSON checkpoint per digest and an exclusive setup lock. Storage and transaction boundaries for activation remain open.
 
 ## Consequences
 
