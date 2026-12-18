@@ -2,7 +2,6 @@
 package release
 
 import (
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -50,34 +49,45 @@ func Check(setup, source string) (string, error) {
 		return "", err
 	}
 	defer cache.Close()
-	info, err = cache.Lstat(pin)
-	if errors.Is(err, os.ErrNotExist) {
-		if source == "" {
-			return "missing " + pin, nil
-		}
-		if err := stage(cache, source, pin); err != nil {
+	if source != "" {
+		if err := reconcile(cache, source, pin); err != nil {
 			return "", err
 		}
-		info, err = cache.Lstat(pin)
+		return "staged " + pin, nil
 	}
+	ok, err := verified(cache, pin, pin)
 	if err != nil {
 		return "", err
 	}
-	if !info.Mode().IsRegular() {
-		return "", errors.New("invalid staged artifact type")
-	}
-	f, err := cache.Open(pin)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	if err := verify(io.Discard, f, pin); err != nil {
-		return "", fmt.Errorf("staged artifact: %w", err)
+	if !ok {
+		return "missing " + pin, nil
 	}
 	return "staged " + pin, nil
 }
 
-func stage(cache *os.Root, source, pin string) error {
+func verified(cache *os.Root, name, pin string) (bool, error) {
+	info, err := cache.Lstat(name)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !info.Mode().IsRegular() {
+		return false, errors.New("invalid staged artifact type")
+	}
+	f, err := cache.Open(name)
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	if err := verify(io.Discard, f, pin); err != nil {
+		return false, fmt.Errorf("staged artifact: %w", err)
+	}
+	return true, nil
+}
+
+func stage(cache *os.Root, source, pin, name string) error {
 	info, err := os.Lstat(source)
 	if err != nil {
 		return err
@@ -90,12 +100,10 @@ func stage(cache *os.Root, source, pin string) error {
 		return err
 	}
 	defer src.Close()
-	name := ".partial-" + rand.Text()
 	tmp, err := cache.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err
 	}
-	defer cache.Remove(name)
 	err = verify(tmp, src, pin)
 	if err == nil {
 		err = tmp.Sync()
@@ -104,12 +112,20 @@ func stage(cache *os.Root, source, pin string) error {
 	if err != nil {
 		return err
 	}
-	if closeErr != nil {
-		return closeErr
-	}
-	// Publish without overwriting a concurrent winner. Check verifies the winner.
+	return closeErr
+}
+
+func publish(cache *os.Root, name, pin string) error {
+	// A link never replaces an existing artifact. Verify whatever won.
 	if err := cache.Link(name, pin); err != nil && !errors.Is(err, os.ErrExist) {
 		return fmt.Errorf("publish staged artifact: %w", err)
+	}
+	ok, err := verified(cache, pin, pin)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errors.New("published artifact disappeared")
 	}
 	return nil
 }

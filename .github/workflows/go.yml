@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     strategy:
@@ -14,16 +18,32 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      GOHAWK_VERSION: v0.8.1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-go@v6
+        id: go
         with:
-          go-version: '1.27.x'
-          check-latest: true
+          go-version-file: go.mod
       - run: go build ./...
       - run: go vet ./...
+      - name: Cache GoHawk
+        id: gohawk
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/gohawk-bin
+          key: gohawk-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ env.GOHAWK_VERSION }}
+      - name: Install GoHawk
+        if: steps.gohawk.outputs.cache-hit != 'true'
+        env:
+          GOBIN: ${{ runner.temp }}/gohawk-bin
+        run: go install github.com/kojah/gohawk@${{ env.GOHAWK_VERSION }}
+      - name: GoHawk resource and concurrency checks
+        shell: bash
+        run: '"$RUNNER_TEMP/gohawk-bin/gohawk" ./...'
       - run: go test -race ./...
       - name: Check formatting
         if: runner.os == 'Linux'
