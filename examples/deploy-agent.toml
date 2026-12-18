@@ -1,0 +1,10 @@
+schema-version = 1
+
+[application]
+name = "demo"
+
+[runtime]
+provider = "generic"
+
+[process.web]
+command = ["demo-server"]
