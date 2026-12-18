@@ -1,12 +1,19 @@
 package main
 
 import (
+	"bufio"
 	"errors"
+	"fmt"
+	"io"
 	"os"
+	"sort"
+	"strings"
 
 	"github.com/guionardo/deploy-agent/internal/config"
 	"github.com/guionardo/deploy-agent/internal/release"
+	"github.com/guionardo/deploy-agent/internal/setupstore"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 )
 
 func main() {
@@ -34,6 +41,7 @@ func rootCommand() *cobra.Command {
 	validate.Flags().StringVar(&manifest, "manifest", "deploy-agent.toml", "application manifest file")
 	validate.Flags().StringVar(&setup, "setup", "setup.toml", "local setup file")
 	root.AddCommand(validate)
+	root.AddCommand(environmentCommand(), secretCommand())
 	for _, name := range []string{"status", "reconcile"} {
 		var local, artifact string
 		cmd := &cobra.Command{
@@ -59,4 +67,104 @@ func rootCommand() *cobra.Command {
 		root.AddCommand(cmd)
 	}
 	return root
+}
+
+func environmentCommand() *cobra.Command {
+	var setup string
+	env := &cobra.Command{Use: "env", Short: "Manage setup environment values"}
+	list := &cobra.Command{
+		Use: "list", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			values, err := setupstore.EnvList(setup)
+			if err != nil {
+				return err
+			}
+			names := make([]string, 0, len(values))
+			for name := range values {
+				names = append(names, name)
+			}
+			sort.Strings(names)
+			for _, name := range names {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s=%s\n", name, values[name])
+			}
+			return nil
+		},
+	}
+	set := &cobra.Command{
+		Use: "set NAME VALUE", Args: cobra.ExactArgs(2),
+		RunE: func(_ *cobra.Command, args []string) error {
+			return setupstore.EnvSet(setup, args[0], args[1])
+		},
+	}
+	unset := &cobra.Command{
+		Use: "unset NAME", Args: cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			return setupstore.EnvUnset(setup, args[0])
+		},
+	}
+	for _, cmd := range []*cobra.Command{list, set, unset} {
+		cmd.Flags().StringVar(&setup, "setup", "setup.toml", "local setup file")
+		env.AddCommand(cmd)
+	}
+	return env
+}
+
+func secretCommand() *cobra.Command {
+	var setup string
+	secret := &cobra.Command{Use: "secret", Short: "Manage setup secrets without displaying their values"}
+	list := &cobra.Command{
+		Use: "list", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			names, err := setupstore.SecretList(setup)
+			if err != nil {
+				return err
+			}
+			for _, name := range names {
+				fmt.Fprintln(cmd.OutOrStdout(), name)
+			}
+			return nil
+		},
+	}
+	var prompt bool
+	set := &cobra.Command{
+		Use: "set NAME", Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			value, err := secretInput(cmd, prompt)
+			if err != nil {
+				return err
+			}
+			return setupstore.SecretSet(setup, args[0], value)
+		},
+	}
+	set.Flags().BoolVar(&prompt, "prompt", false, "read the secret from a masked terminal prompt")
+	unset := &cobra.Command{
+		Use: "unset NAME", Args: cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			return setupstore.SecretUnset(setup, args[0])
+		},
+	}
+	for _, cmd := range []*cobra.Command{list, set, unset} {
+		cmd.Flags().StringVar(&setup, "setup", "setup.toml", "local setup file")
+		secret.AddCommand(cmd)
+	}
+	return secret
+}
+
+func secretInput(cmd *cobra.Command, prompt bool) (string, error) {
+	if prompt {
+		if !term.IsTerminal(int(os.Stdin.Fd())) {
+			return "", errors.New("secret prompt requires a terminal")
+		}
+		value, err := term.ReadPassword(int(os.Stdin.Fd()))
+		if err != nil {
+			return "", errors.New("read secret prompt")
+		}
+		fmt.Fprintln(cmd.ErrOrStderr())
+		return string(value), nil
+	}
+	value, err := io.ReadAll(bufio.NewReader(cmd.InOrStdin()))
+	if err != nil {
+		return "", errors.New("read secret input")
+	}
+	return strings.TrimSuffix(strings.TrimSuffix(string(value), "\n"), "\r"), nil
 }
