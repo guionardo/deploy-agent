@@ -2,7 +2,7 @@
 
 One setup. One agent. One application.
 
-Deploy Agent is a cross-platform, pull-based deployment and application lifecycle agent under development. The CLI validates configuration and stages local artifacts. It never starts a process, downloads a release, or reads a secret store.
+Deploy Agent is a cross-platform, pull-based deployment and application lifecycle agent under development. The CLI validates configuration, stages local artifacts, and manages setup-scoped environment values and secrets. It never starts a process or downloads a release.
 
 ## Validate a setup
 
@@ -25,6 +25,25 @@ deploy-agent status
 ```
 
 The expected transition on a fresh setup is from `missing` to `staged`. After interruption, repeat the same reconcile command. The agent checks the stored bytes before resuming. See [staging recovery](docs/deployment-lifecycle.md#local-staging).
+
+## Manage setup values
+
+Environment values are stored in a private setup-local TOML file. Secret values
+are stored in an encrypted `gs-secrets v0.6.0` vault. Secret values are read
+from standard input or a masked prompt and are never listed or printed.
+
+```sh
+deploy-agent env set PUBLIC_URL https://example.test
+deploy-agent env list
+printf '%s' "$API_TOKEN" | deploy-agent secret set API_TOKEN
+deploy-agent secret list
+deploy-agent secret unset API_TOKEN
+```
+
+The optional `[secrets]` section in `setup.toml` selects the provider. The
+default is the private file provider. Set `provider = "os"` to use the host
+credential store with the configured `service` and `account`; provider errors
+are explicit and never fall back silently.
 
 Read the [project vision](docs/vision.md), [requirements](docs/requirements.md), and [architecture](docs/architecture.md) first. Contributors should read [AGENTS.md](AGENTS.md) and the relevant [ADRs](docs/adr/README.md) before implementation work.
 
