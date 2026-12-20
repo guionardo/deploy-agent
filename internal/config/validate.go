@@ -30,6 +30,8 @@ type manifest struct {
 // Manifest contains the validated deployment declarations consumed by the
 // runtime provider.
 type Manifest struct {
+	Command     []string
+	HealthPath  string
 	Environment map[string]string
 	Dotenv      []string
 }
@@ -115,7 +117,15 @@ func LoadManifest(manifestPath string) (Manifest, error) {
 	if web.Environment == nil {
 		web.Environment = map[string]string{}
 	}
-	return Manifest{Environment: web.Environment, Dotenv: append([]string{}, web.Dotenv...)}, nil
+	manifest := Manifest{
+		Command:     append([]string{}, web.Command...),
+		Environment: web.Environment,
+		Dotenv:      append([]string{}, web.Dotenv...),
+	}
+	if web.Health != nil {
+		manifest.HealthPath = web.Health.Path
+	}
+	return manifest, nil
 }
 
 func validateEnvironmentReference(name, reference string) error {
