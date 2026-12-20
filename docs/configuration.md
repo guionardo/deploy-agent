@@ -72,6 +72,10 @@ max-attempts = 2
 backoff-ms = 50
 max-backoff-ms = 500
 
+[process.web.restart]
+max-attempts = 2
+backoff-ms = 100
+
 [process.web.environment]
 PUBLIC_URL = "env:PUBLIC_URL"
 API_TOKEN = "secret:API_TOKEN"
