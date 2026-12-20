@@ -67,6 +67,11 @@ func (i *Instance) Wait() error {
 	return i.waitErr
 }
 
+// Done is closed when the process exits.
+func (i *Instance) Done() <-chan struct{} {
+	return i.done
+}
+
 // Stop requests interruption on Unix and uses termination on Windows. If the
 // process does not exit before ctx expires, it is killed.
 func (i *Instance) Stop(ctx context.Context) error {

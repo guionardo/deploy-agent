@@ -1,0 +1,46 @@
+package lifecycle
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestReconcileStartsAndStopsProcess(t *testing.T) {
+	dir := t.TempDir()
+	setupPath := filepath.Join(dir, "setup.toml")
+	manifestPath := filepath.Join(dir, "deploy-agent.toml")
+	require.NoError(t, os.WriteFile(setupPath, []byte("schema-version=1\n[setup]\nname='demo'\n"), 0600))
+	executable, err := filepath.Abs(os.Args[0])
+	require.NoError(t, err)
+	manifest := "schema-version=1\n[application]\nname='demo'\n[runtime]\nprovider='generic'\n[process.web]\ncommand=['" + executable + "', '-test.run=TestLifecycleHelper']\n"
+	require.NoError(t, os.WriteFile(manifestPath, []byte(manifest), 0600))
+
+	manager, err := New(setupPath)
+	require.NoError(t, err)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	require.NoError(t, manager.Reconcile(ctx, manifestPath, setupPath, []string{"DEPLOY_AGENT_LIFECYCLE_HELPER=1"}, ""))
+	require.Equal(t, StateActive, manager.state.State)
+	require.NoError(t, manager.Stop(ctx))
+	require.Equal(t, StateIdle, manager.state.State)
+
+	events, err := os.ReadFile(manager.eventPath)
+	require.NoError(t, err)
+	require.Contains(t, string(events), "process_active")
+	require.Contains(t, string(events), "process_idle")
+	require.NotContains(t, string(events), "DEPLOY_AGENT_LIFECYCLE_HELPER=1")
+}
+
+func TestLifecycleHelper(t *testing.T) {
+	if os.Getenv("DEPLOY_AGENT_LIFECYCLE_HELPER") != "1" {
+		return
+	}
+	for {
+		time.Sleep(time.Second)
+	}
+}
