@@ -13,7 +13,7 @@ Schema versions describe format compatibility. Each file can change independentl
 
 The optional `[source]` table in `setup.toml` must contain `sha256` as a string of 64 hexadecimal digits. Both `status` and `reconcile` require it. Obtain the digest through an independently trusted channel. A checksum supplied by an untrusted release cannot establish publisher identity. Only the local operator controls this pin.
 
-Use a separate private directory for each setup. Both commands accept `--setup PATH` and store artifacts beside that file under `.deploy-agent/`. The `--artifact` path is relative to the current working directory unless absolute. After staging, `deploy-agent prepare --setup setup.toml` verifies and extracts the archive into a private release directory. Preparation never activates the release. `serve --release` accepts only a prepared directory owned by that setup and containing `deploy-agent.toml`; it then runs the release through the readiness and proxy gates.
+Use a separate private directory for each setup. Both commands accept `--setup PATH` and store artifacts beside that file under `.deploy-agent/`. The `--artifact` path is relative to the current working directory unless absolute. After staging, `deploy-agent prepare --setup setup.toml` verifies and extracts the archive into a private release directory. Preparation never activates the release. `serve --release` accepts only a prepared directory owned by that setup and containing `deploy-agent.toml`; it runs the release through the readiness and proxy gates and records it as active only after readiness succeeds. `serve --active` resolves that setup-scoped pointer and repeats the readiness check.
 
 ## Proposed dependency checks
 
