@@ -68,13 +68,15 @@ type ProcessRestart struct {
 
 type DependencyCheck struct {
 	Kind      string
+	Engine    string
 	Policy    string
 	TimeoutMS int `toml:"timeout-ms"`
 	Access    []string
 }
 
 type DependencyTarget struct {
-	Target string
+	Target     string
+	Connection string
 }
 
 type installation struct {
@@ -121,6 +123,12 @@ func Validate(manifestPath, setupPath string) error {
 	}
 	for name := range manifest.Dependencies {
 		target, ok := setup.Dependencies[name]
+		if manifest.Dependencies[name].Kind == "database" {
+			if !ok || strings.TrimSpace(target.Connection) == "" {
+				return fmt.Errorf("setup: dependency %q requires a connection reference", name)
+			}
+			continue
+		}
 		if !ok || strings.TrimSpace(target.Target) == "" {
 			return fmt.Errorf("setup: dependency %q requires a target", name)
 		}
@@ -221,8 +229,14 @@ func validateDependencyChecks(values map[string]DependencyCheck) (map[string]Dep
 		if !validEnvironmentName(name) {
 			return nil, errors.New("manifest: dependencies contains an invalid name")
 		}
-		if check.Kind != "tcp" && check.Kind != "filesystem" {
-			return nil, fmt.Errorf("manifest: dependency %q kind must be tcp or filesystem", name)
+		if check.Kind != "tcp" && check.Kind != "filesystem" && check.Kind != "database" {
+			return nil, fmt.Errorf("manifest: dependency %q kind must be tcp, filesystem, or database", name)
+		}
+		if check.Kind == "database" && check.Engine != "postgres" && check.Engine != "mysql" {
+			return nil, fmt.Errorf("manifest: dependency %q database engine must be postgres or mysql", name)
+		}
+		if check.Kind != "database" && check.Engine != "" {
+			return nil, fmt.Errorf("manifest: dependency %q engine is only valid for database checks", name)
 		}
 		if check.Policy == "" {
 			check.Policy = "required"
@@ -251,7 +265,7 @@ func validateDependencyChecks(values map[string]DependencyCheck) (map[string]Dep
 				seen[access] = true
 			}
 		} else if len(check.Access) != 0 {
-			return nil, fmt.Errorf("manifest: dependency %q tcp does not support access", name)
+			return nil, fmt.Errorf("manifest: dependency %q %s does not support access", name, check.Kind)
 		}
 		result[name] = check
 	}
@@ -338,8 +352,17 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	}
 	setup.Dependencies = make(map[string]DependencyTarget, len(local.Dependencies))
 	for name, target := range local.Dependencies {
-		if !validEnvironmentName(name) || strings.TrimSpace(target.Target) == "" {
-			return Setup{}, errors.New("setup: dependencies contains an invalid name or empty target")
+		if !validEnvironmentName(name) {
+			return Setup{}, errors.New("setup: dependencies contains an invalid name")
+		}
+		if target.Target == "" && target.Connection == "" {
+			return Setup{}, errors.New("setup: dependencies contains an empty target")
+		}
+		if target.Connection != "" {
+			kind, value, ok := strings.Cut(target.Connection, ":")
+			if kind != "secret" || !validEnvironmentName(value) || !ok {
+				return Setup{}, errors.New("setup: dependency connection must be secret:NAME")
+			}
 		}
 		setup.Dependencies[name] = target
 	}
