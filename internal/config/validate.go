@@ -19,10 +19,17 @@ type manifest struct {
 	Runtime       struct{ Provider, Version string }
 	Process       struct {
 		Web struct {
-			Command []string
-			Health  *struct{ Path string }
+			Command     []string
+			Health      *struct{ Path string }
+			Environment map[string]string
 		}
 	}
+}
+
+// Manifest contains the validated deployment declarations consumed by the
+// runtime provider.
+type Manifest struct {
+	Environment map[string]string
 }
 
 type installation struct {
@@ -56,36 +63,76 @@ type SecretStore struct {
 
 // Validate checks the two v1 documents without loading a runtime or resolving secrets.
 func Validate(manifestPath, setupPath string) error {
+	if _, err := LoadManifest(manifestPath); err != nil {
+		return err
+	}
+	_, err := LoadSetup(setupPath)
+	return err
+}
+
+// LoadManifest validates and loads the runtime-agnostic manifest declarations.
+func LoadManifest(manifestPath string) (Manifest, error) {
 	var app manifest
 	if err := decode(manifestPath, &app); err != nil {
-		return fmt.Errorf("manifest: %w", err)
+		return Manifest{}, fmt.Errorf("manifest: %w", err)
 	}
 	if app.SchemaVersion != 1 {
-		return errors.New("manifest: schema-version must be 1")
+		return Manifest{}, errors.New("manifest: schema-version must be 1")
 	}
 	if strings.TrimSpace(app.Application.Name) == "" {
-		return errors.New("manifest: application.name is required")
+		return Manifest{}, errors.New("manifest: application.name is required")
 	}
 	if strings.TrimSpace(app.Runtime.Provider) == "" {
-		return errors.New("manifest: runtime.provider is required")
+		return Manifest{}, errors.New("manifest: runtime.provider is required")
 	}
 	web := app.Process.Web
 	if len(web.Command) == 0 || strings.TrimSpace(web.Command[0]) == "" {
-		return errors.New("manifest: process.web.command requires an executable")
+		return Manifest{}, errors.New("manifest: process.web.command requires an executable")
 	}
 	for _, arg := range web.Command {
 		if strings.ContainsRune(arg, 0) {
-			return errors.New("manifest: process.web.command contains a NUL byte")
+			return Manifest{}, errors.New("manifest: process.web.command contains a NUL byte")
 		}
 	}
 	if h := web.Health; h != nil {
 		u, err := url.ParseRequestURI(h.Path)
 		if err != nil || !strings.HasPrefix(h.Path, "/") || strings.HasPrefix(u.Path, "//") || strings.ContainsAny(h.Path, " #?") {
-			return errors.New("manifest: process.web.health.path must be an absolute URL path")
+			return Manifest{}, errors.New("manifest: process.web.health.path must be an absolute URL path")
 		}
 	}
-	_, err := LoadSetup(setupPath)
-	return err
+	for name, reference := range web.Environment {
+		if err := validateEnvironmentReference(name, reference); err != nil {
+			return Manifest{}, fmt.Errorf("manifest: %w", err)
+		}
+	}
+	if web.Environment == nil {
+		web.Environment = map[string]string{}
+	}
+	return Manifest{Environment: web.Environment}, nil
+}
+
+func validateEnvironmentReference(name, reference string) error {
+	if !validEnvironmentName(name) {
+		return errors.New("process.web.environment contains an invalid variable name")
+	}
+	kind, target, ok := strings.Cut(reference, ":")
+	if !ok || (kind != "env" && kind != "secret" && kind != "inherit") || !validEnvironmentName(target) {
+		return errors.New("process.web.environment values must be env:NAME, secret:NAME, or inherit:NAME")
+	}
+	return nil
+}
+
+func validEnvironmentName(name string) bool {
+	if name == "" {
+		return false
+	}
+	for i, r := range name {
+		if r == '_' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || i > 0 && r >= '0' && r <= '9' {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 // LoadSetup validates local policy and returns the optional artifact pin.
