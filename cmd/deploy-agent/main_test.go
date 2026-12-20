@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guionardo/deploy-agent/internal/release"
 	"github.com/stretchr/testify/require"
 )
 
