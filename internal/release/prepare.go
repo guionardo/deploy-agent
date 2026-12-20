@@ -45,6 +45,11 @@ func Prepare(setupPath string) (string, error) {
 	if err := os.MkdirAll(releases, 0700); err != nil {
 		return "", fmt.Errorf("release directory: %w", err)
 	}
+	guard, err := acquireReleaseLock(setupPath, setup.Name)
+	if err != nil {
+		return "", err
+	}
+	defer guard.Close()
 	destination := filepath.Join(releases, pin)
 	if _, err := os.Lstat(destination); err == nil {
 		return "", errors.New("release is already prepared")
