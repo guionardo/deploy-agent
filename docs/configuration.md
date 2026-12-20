@@ -96,6 +96,11 @@ The resolver only returns names declared in `process.web.environment`. It does
 not copy the host environment wholesale, and it never places secret values in
 configuration files or diagnostics.
 
+The supervisor passes an explicit allowlist of base variables to the process
+environment builder. Resolved values replace matching names and newly declared
+names are appended in stable order. Ambient agent variables are never copied
+implicitly.
+
 The agent reads `deploy-agent.toml` for deployment behavior, while the selected runtime provider may read `pyproject.toml`, `composer.json`, `package.json`, or another native project file for runtime-specific metadata. These files must not silently override the universal deployment contract; precedence and conflicts must be validated explicitly.
 
 Environment resolution is explicit and ordered: validated setup values, secret references resolved by the secret store, declared dotenv files, then narrowly scoped inherited values. The implementation must define precedence, redaction, encoding, and whether a value is allowed in logs before accepting a manifest.
