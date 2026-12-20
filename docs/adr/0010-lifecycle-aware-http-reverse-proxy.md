@@ -15,7 +15,7 @@ While no ready backend is available, or while an application is updating or unhe
 
 ## Consequences
 
-Proxy behavior becomes part of deployment correctness and security. TLS/tunnel ownership remains external unless later decided.
+Proxy behavior becomes part of deployment correctness and security. TLS/tunnel ownership remains external unless later decided. The serving command binds to `127.0.0.1` by default, and `--port` derives the application backend from the same loopback address. LAN/WAN exposure requires an explicit listen address plus separately configured TLS, authentication and authorization; a non-loopback bind alone does not provide those controls.
 
 ## Qualification
 
