@@ -4,7 +4,8 @@ This backlog captures ideas that require design and qualification before impleme
 
 ## Observability Collector managed by Deploy Agent
 
-Status: Proposed  
+Status: Proposed
+
 Related: [REQ-014](requirements.md), [ADR-0014](adr/0014-observability-and-opentelemetry.md), [OpenTelemetry Collector](https://github.com/open-telemetry/opentelemetry-collector)
 
 ### Context
