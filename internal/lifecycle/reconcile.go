@@ -139,7 +139,7 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 	if err := m.transition(StateStarting, "start_requested", revision); err != nil {
 		return err
 	}
-	candidate, err := process.Start(process.Spec{Command: command, Environment: env})
+	candidate, err := process.Start(process.Spec{\n\t\tCommand:     command,\n\t\tDirectory:   filepath.Dir(setupPath),\n\t\tEnvironment: env,\n\t})
 	if err != nil {
 		_ = m.transition(StateFailed, "start_failed", revision)
 		return errors.New("start application process")
