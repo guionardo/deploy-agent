@@ -28,6 +28,10 @@ type manifest struct {
 					MaxBackoffMS int `toml:"max-backoff-ms"`
 				}
 			}
+			Restart *struct {
+				MaxAttempts int `toml:"max-attempts"`
+				BackoffMS   int `toml:"backoff-ms"`
+			}
 			Environment map[string]string
 			Dotenv      []string
 		}
@@ -40,6 +44,7 @@ type Manifest struct {
 	Command     []string
 	HealthPath  string
 	ProxyRetry  ProxyRetry
+	Restart     ProcessRestart
 	Environment map[string]string
 	Dotenv      []string
 }
@@ -49,6 +54,12 @@ type ProxyRetry struct {
 	MaxAttempts  int
 	BackoffMS    int
 	MaxBackoffMS int
+}
+
+// ProcessRestart bounds automatic restarts after an unexpected exit.
+type ProcessRestart struct {
+	MaxAttempts int
+	BackoffMS   int
 }
 
 type installation struct {
@@ -133,6 +144,13 @@ func LoadManifest(manifestPath string) (Manifest, error) {
 			return Manifest{}, errors.New("manifest: process.web.proxy.retry backoff values are invalid")
 		}
 	}
+	restart := ProcessRestart{MaxAttempts: 2, BackoffMS: 100}
+	if web.Restart != nil {
+		restart = ProcessRestart{MaxAttempts: web.Restart.MaxAttempts, BackoffMS: web.Restart.BackoffMS}
+		if restart.MaxAttempts < 1 || restart.MaxAttempts > 10 || restart.BackoffMS < 0 || restart.BackoffMS > 60000 {
+			return Manifest{}, errors.New("manifest: process.web.restart values are invalid")
+		}
+	}
 	for name, reference := range web.Environment {
 		if err := validateEnvironmentReference(name, reference); err != nil {
 			return Manifest{}, fmt.Errorf("manifest: %w", err)
@@ -149,6 +167,7 @@ func LoadManifest(manifestPath string) (Manifest, error) {
 	manifest := Manifest{
 		Command:     append([]string{}, web.Command...),
 		ProxyRetry:  retry,
+		Restart:     restart,
 		Environment: web.Environment,
 		Dotenv:      append([]string{}, web.Dotenv...),
 	}

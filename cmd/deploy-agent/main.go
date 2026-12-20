@@ -157,7 +157,10 @@ func serveCommand() *cobra.Command {
 			defer stop()
 			monitorErrors := make(chan error, 1)
 			go func() {
-				monitorErrors <- manager.Monitor(ctx, manifestPath, setupPath, baseEnv, backendAddress, lifecycle.RestartPolicy{MaxAttempts: 2, Backoff: 100 * time.Millisecond})
+				monitorErrors <- manager.Monitor(ctx, manifestPath, setupPath, baseEnv, backendAddress, lifecycle.RestartPolicy{
+					MaxAttempts: manifest.Restart.MaxAttempts,
+					Backoff:     time.Duration(manifest.Restart.BackoffMS) * time.Millisecond,
+				})
 			}()
 			select {
 			case <-ctx.Done():
