@@ -49,9 +49,15 @@ stateDiagram-v2
   Failed --> Recovery: previous process unsafe to serve
 ```
 
-The desired state comes from the authorized source and local configuration. The observed state comes from files, process supervision, health checks, proxy state, and persistent data metadata. The reconciler records phase transitions before and after side effects so an agent crash can resume or enter an explicit recovery state. The current lifecycle manager persists `starting`, `active`, `stopping`, `idle` and `failed` observations, records sanitized JSONL events, starts replacement processes before stopping the previous instance, and detects an exited process on the next reconcile. It can also monitor an active instance and apply a bounded restart policy with configurable backoff; exhausting the budget enters a failed outcome instead of restarting indefinitely.
+The desired state comes from the authorized source and local configuration. The observed state comes from files, process supervision, health checks, proxy state, and persistent data metadata. The reconciler records phase transitions before and after side effects so an agent crash can resume or enter an explicit recovery state.
 
-A candidate is prepared while the previous release remains active. The process boundary starts commands without a shell, passes only an explicit environment allowlist, and can poll an HTTP readiness endpoint before activation. The lifecycle-aware proxy can switch newly accepted requests to the candidate and drain requests already accepted by the previous backend before it is stopped. Activation still requires verified source identity, successful preparation, health evidence, and a policy decision about migrations. Maintenance mode and graceful request draining are lifecycle operations, not assumptions that every application can be rolled back safely.
+A candidate is prepared while the previous release remains active. Activation requires verified source identity, successful preparation, health evidence, and a policy decision about migrations. Maintenance mode and graceful request draining are lifecycle operations, not assumptions that every application can be rolled back safely.
+
+### Proxy availability behavior
+
+When the application is being updated, has not passed readiness, or is temporarily unhealthy, the proxy must not forward new requests to it. It returns `503 Service Unavailable` with a short, user-facing maintenance message and a `Retry-After` header. The response must not expose process, healthcheck, secret or backend details.
+
+The proxy may retry a transient backend failure with bounded exponential backoff and jitter, but only for safe or explicitly idempotent requests such as `GET`, `HEAD` and `OPTIONS`. It must not automatically retry operations that can duplicate side effects, such as `POST`. After the retry budget is exhausted, the proxy returns `503` and records the sanitized failure event.
 
 ### Lifecycle events
 
