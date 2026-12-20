@@ -23,7 +23,7 @@ The first implementation supports:
 
 | Kind | Evidence collected |
 |---|---|
-| `tcp` | Opens and closes a TCP connection to the setup target. This covers basic reachability for databases and brokers; it does not authenticate or perform a protocol handshake. |
+| `tcp` | Opens and closes a TCP connection to the setup target. This covers basic reachability for databases and brokers; it does not select a database driver, authenticate or perform a protocol handshake. Engine-aware database probes are tracked in issue #41. |
 | `filesystem` | Checks existence, read access and/or directory write access. Write access uses an exclusive temporary file and removes only that file. |
 
 Checks run before a new release is activated, using the agent's effective permissions. A `required` failure blocks activation; `advisory` emits a warning and allows activation. Each check has a bounded `timeout-ms` (default 1000, maximum 60000). Credentials, raw responses and targets are not written to the log.
