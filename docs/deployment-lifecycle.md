@@ -51,7 +51,7 @@ stateDiagram-v2
 
 The desired state comes from the authorized source and local configuration. The observed state comes from files, process supervision, health checks, proxy state, and persistent data metadata. The reconciler records phase transitions before and after side effects so an agent crash can resume or enter an explicit recovery state.
 
-A candidate is prepared while the previous release remains active. Activation requires verified source identity, successful preparation, health evidence, and a policy decision about migrations. Maintenance mode and graceful request draining are lifecycle operations, not assumptions that every application can be rolled back safely.
+A candidate is prepared while the previous release remains active. The process boundary starts commands without a shell, passes only an explicit environment allowlist, and can poll an HTTP readiness endpoint before activation. Activation still requires verified source identity, successful preparation, health evidence, and a policy decision about migrations. Maintenance mode and graceful request draining are lifecycle operations, not assumptions that every application can be rolled back safely.
 
 ### Lifecycle events
 
