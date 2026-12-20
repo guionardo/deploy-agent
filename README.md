@@ -36,6 +36,8 @@ deploy-agent proxy --manifest deploy-agent.toml --listen 127.0.0.1:8080 --backen
 
 For applications that honor the conventional `PORT` variable, `--port` can replace `--backend`:
 
+The proxy and the backend derived from `--port` bind to `127.0.0.1` by default. This keeps the service local to the host. To expose it on a LAN or WAN interface, set `--listen` explicitly and provide the required TLS, authentication and authorization controls; changing the bind address alone is not a security boundary.
+
 ```sh
 deploy-agent serve --manifest deploy-agent.toml --setup setup.toml --port 9000
 ```
