@@ -32,6 +32,11 @@ func TestReconcileStartsAndStopsProcess(t *testing.T) {
 		"DEPLOY_AGENT_EXPECTED_DIR=" + filepath.Dir(manifestPath),
 	}, ""))
 	require.Equal(t, StateActive, manager.state.State)
+	require.NoError(t, manager.Reconcile(ctx, manifestPath, setupPath, []string{
+		"DEPLOY_AGENT_LIFECYCLE_HELPER=1",
+		"DEPLOY_AGENT_EXPECTED_DIR=" + filepath.Dir(manifestPath),
+		"DEPLOY_AGENT_CHANGED=1",
+	}, ""))
 	require.NoError(t, manager.Stop(ctx))
 	require.Equal(t, StateIdle, manager.state.State)
 
@@ -39,6 +44,8 @@ func TestReconcileStartsAndStopsProcess(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(events), "process_active")
 	require.Contains(t, string(events), "process_idle")
+	require.Contains(t, string(events), "dependency_readiness_passed")
+	require.Contains(t, string(events), "configuration_changed")
 	require.NotContains(t, string(events), "DEPLOY_AGENT_LIFECYCLE_HELPER=1")
 	for _, line := range strings.Split(strings.TrimSpace(string(events)), "\n") {
 		var recorded event
