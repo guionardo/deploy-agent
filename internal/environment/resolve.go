@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -37,6 +38,41 @@ func Resolve(manifestPath, setupPath string, inherited map[string]string) (map[s
 			return nil, fmt.Errorf("resolve %s: %w", name, err)
 		}
 		result[name] = value
+	}
+	return result, nil
+}
+
+// Apply builds the environment passed to a process. The base slice must be an
+// explicit allowlist supplied by the supervisor; this function never reads the
+// agent's ambient environment.
+func Apply(base []string, resolved map[string]string) ([]string, error) {
+	values := map[string]string{}
+	order := make([]string, 0, len(base)+len(resolved))
+	for _, entry := range base {
+		name, value, ok := strings.Cut(entry, "=")
+		if !ok || !validEnvironmentName(name) || strings.ContainsRune(value, 0) {
+			return nil, errors.New("invalid base process environment entry")
+		}
+		if _, exists := values[name]; !exists {
+			order = append(order, name)
+		}
+		values[name] = value
+	}
+	newNames := make([]string, 0, len(resolved))
+	for name, value := range resolved {
+		if !validEnvironmentName(name) || strings.ContainsRune(value, 0) {
+			return nil, errors.New("invalid resolved process environment entry")
+		}
+		if _, exists := values[name]; !exists {
+			newNames = append(newNames, name)
+		}
+		values[name] = value
+	}
+	sort.Strings(newNames)
+	order = append(order, newNames...)
+	result := make([]string, 0, len(order))
+	for _, name := range order {
+		result = append(result, name+"="+values[name])
 	}
 	return result, nil
 }
