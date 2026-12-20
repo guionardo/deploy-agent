@@ -21,6 +21,7 @@ import (
 	"github.com/guionardo/deploy-agent/internal/config"
 	"github.com/guionardo/deploy-agent/internal/environment"
 	"github.com/guionardo/deploy-agent/internal/health"
+	"github.com/guionardo/deploy-agent/internal/observability"
 	"github.com/guionardo/deploy-agent/internal/process"
 	"github.com/guionardo/deploy-agent/internal/proxy"
 	runtimeprovider "github.com/guionardo/deploy-agent/internal/runtime"
@@ -62,6 +63,7 @@ type Manager struct {
 	current   *process.Instance
 	state     persistedState
 	proxy     *proxy.Proxy
+	publisher *observability.Publisher
 }
 
 // AttachProxy makes successful reconciliations switch traffic to the ready
@@ -105,10 +107,24 @@ func New(setupPath string) (*Manager, error) {
 		setupID:   setup.Name,
 		state:     persistedState{State: StateIdle},
 	}
+	if setup.Observability.Endpoint != "" {
+		manager.publisher, err = observability.New(setup.Observability.Endpoint)
+		if err != nil {
+			return nil, fmt.Errorf("observability: %w", err)
+		}
+	}
 	if err := manager.loadState(); err != nil {
 		return nil, err
 	}
 	return manager, nil
+}
+
+// Close flushes optional observability events without affecting lifecycle state.
+func (m *Manager) Close(ctx context.Context) error {
+	if m.publisher == nil {
+		return nil
+	}
+	return m.publisher.Shutdown(ctx)
 }
 
 // Reconcile starts a new process when the desired command or environment
@@ -366,6 +382,9 @@ func (m *Manager) log(value event) error {
 	}
 	defer file.Close()
 	_, err = file.Write(append(data, '\n'))
+	if err == nil && m.publisher != nil {
+		m.publisher.Publish(value.Type, value.Setup, data)
+	}
 	return err
 }
 

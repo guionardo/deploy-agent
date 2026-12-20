@@ -17,6 +17,14 @@ Record [lifecycle events](../deployment-lifecycle.md#lifecycle-events) locally b
 
 Exclude environment values, secrets, raw command arguments and probe payloads from both destinations. Bound export queues and retries. Export failure must neither block deployment nor suppress local records.
 
+The first publication path is an optional OTLP/HTTP logs endpoint configured in
+setup-local `setup.toml` as `[observability].endpoint`. Remote endpoints must use
+HTTPS; plain HTTP is limited to loopback collectors. The exporter uses a bounded
+asynchronous queue, so the local JSONL log remains the durable evidence when the
+collector is unavailable or the queue is full. Authentication headers and
+agent-managed Collector lifecycle are intentionally deferred until endpoint
+qualification is complete.
+
 ## Consequences
 
 Observability must work without a central service and must not make external telemetry a deployment prerequisite.

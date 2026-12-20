@@ -153,3 +153,22 @@ name = "demo"
 	require.NoError(t, os.WriteFile(setupPath, []byte(setup), 0600))
 	require.ErrorContains(t, Validate(manifestPath, setupPath), "requires a connection reference")
 }
+
+func TestLoadSetupObservabilityEndpoint(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[setup]\nname='demo'\n[observability]\nendpoint='http://127.0.0.1:4318/v1/logs'\n"), 0600))
+
+	loaded, err := LoadSetupConfig(path)
+	require.NoError(t, err)
+	require.Equal(t, "http://127.0.0.1:4318/v1/logs", loaded.Observability.Endpoint)
+}
+
+func TestLoadSetupObservabilityRejectsRemoteHTTP(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[setup]\nname='demo'\n[observability]\nendpoint='http://collector.example/v1/logs'\n"), 0600))
+
+	_, err := LoadSetupConfig(path)
+	require.ErrorContains(t, err, "must use HTTPS")
+}
