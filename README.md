@@ -26,6 +26,16 @@ deploy-agent status
 
 The expected transition on a fresh setup is from `missing` to `staged`. After interruption, repeat the same reconcile command. The agent checks the stored bytes before resuming. See [staging recovery](docs/deployment-lifecycle.md#local-staging).
 
+## Serve the proxy
+
+The lifecycle-aware proxy can be run independently while application supervision is being integrated:
+
+```sh
+deploy-agent proxy --manifest deploy-agent.toml --listen 127.0.0.1:8080 --backend http://127.0.0.1:9000
+```
+
+It loads the bounded retry policy from the manifest, returns a safe `503` maintenance response when unavailable, and drains accepted requests on interruption.
+
 ## Manage setup values
 
 Environment values are stored in a private setup-local TOML file. Secret values

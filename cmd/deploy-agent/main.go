@@ -2,14 +2,20 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/url"
 	"os"
+	"os/signal"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/guionardo/deploy-agent/internal/config"
+	"github.com/guionardo/deploy-agent/internal/proxy"
 	"github.com/guionardo/deploy-agent/internal/release"
 	"github.com/guionardo/deploy-agent/internal/setupstore"
 	"github.com/spf13/cobra"
@@ -42,6 +48,7 @@ func rootCommand() *cobra.Command {
 	validate.Flags().StringVar(&setup, "setup", "setup.toml", "local setup file")
 	root.AddCommand(validate)
 	root.AddCommand(environmentCommand(), secretCommand())
+	root.AddCommand(proxyCommand())
 	for _, name := range []string{"status", "reconcile"} {
 		var local, artifact string
 		cmd := &cobra.Command{
@@ -69,6 +76,55 @@ func rootCommand() *cobra.Command {
 	return root
 }
 
+func proxyCommand() *cobra.Command {
+	var manifestPath, listenAddress, backendAddress string
+	command := &cobra.Command{
+		Use:   "proxy",
+		Short: "Serve the lifecycle-aware HTTP proxy",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			manifest, err := config.LoadManifest(manifestPath)
+			if err != nil {
+				return err
+			}
+			backend, err := url.Parse(backendAddress)
+			if err != nil || backend.Scheme == "" || backend.Host == "" || backend.User != nil {
+				return errors.New("proxy: --backend must be an absolute URL without credentials")
+			}
+			server := &http.Server{Addr: listenAddress}
+			forwarder := proxy.NewWithRetry(nil, proxy.RetryPolicy{
+				MaxAttempts: manifest.ProxyRetry.MaxAttempts,
+				Backoff:     time.Duration(manifest.ProxyRetry.BackoffMS) * time.Millisecond,
+				MaxBackoff:  time.Duration(manifest.ProxyRetry.MaxBackoffMS) * time.Millisecond,
+			})
+			if err := forwarder.Switch(backend); err != nil {
+				return err
+			}
+			server.Handler = forwarder
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
+			defer stop()
+			errorsCh := make(chan error, 1)
+			go func() { errorsCh <- server.ListenAndServe() }()
+			select {
+			case <-ctx.Done():
+				shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				_ = server.Shutdown(shutdown)
+				return nil
+			case err := <-errorsCh:
+				if errors.Is(err, http.ErrServerClosed) {
+					return nil
+				}
+				return err
+			}
+		},
+	}
+	command.Flags().StringVar(&manifestPath, "manifest", "deploy-agent.toml", "application manifest file")
+	command.Flags().StringVar(&listenAddress, "listen", "127.0.0.1:8080", "proxy listen address")
+	command.Flags().StringVar(&backendAddress, "backend", "", "backend URL")
+	_ = command.MarkFlagRequired("backend")
+	return command
+}
 func environmentCommand() *cobra.Command {
 	var setup string
 	env := &cobra.Command{Use: "env", Short: "Manage setup environment values"}
