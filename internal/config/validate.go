@@ -15,10 +15,10 @@ import (
 
 type manifest struct {
 	SchemaVersion int `toml:"schema-version"`
-	Application   struct{ Name string }
-	Runtime       struct{ Provider, Version string }
-	Dependencies  map[string]DependencyCheck
-	Process       struct {
+	Application  struct{ Name string }
+	Runtime      struct{ Provider, Version string }
+	Dependencies map[string]DependencyCheck
+	Process      struct {
 		Web struct {
 			Command []string
 			Health  *struct{ Path string }
@@ -42,12 +42,12 @@ type manifest struct {
 // Manifest contains the validated deployment declarations consumed by the
 // runtime provider.
 type Manifest struct {
-	Command     []string
-	Provider    string
-	Version     string
-	HealthPath  string
-	ProxyRetry  ProxyRetry
-	Restart     ProcessRestart
+	Command      []string
+	Provider     string
+	Version      string
+	HealthPath   string
+	ProxyRetry   ProxyRetry
+	Restart      ProcessRestart
 	Environment  map[string]string
 	Dotenv       []string
 	Dependencies map[string]DependencyCheck
