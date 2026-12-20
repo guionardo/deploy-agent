@@ -30,6 +30,10 @@ func TestPrepareExtractsVerifiedArchive(t *testing.T) {
 	info, err := os.Stat(filepath.Join(destination, "app", "bin", "run"))
 	require.NoError(t, err)
 	require.True(t, info.Mode().IsRegular())
+
+	retry, err := Prepare(setup)
+	require.NoError(t, err)
+	require.Equal(t, destination, retry)
 }
 
 func TestPrepareRejectsUnsafeArchiveEntry(t *testing.T) {
