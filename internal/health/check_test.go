@@ -20,7 +20,7 @@ func TestCheckDependenciesFilesystem(t *testing.T) {
 		"data": {Target: target},
 	}}
 
-	require.NoError(t, CheckDependencies(context.Background(), manifest, setup))
+	require.NoError(t, CheckDependencies(context.Background(), manifest, setup, ""))
 	entries, err := os.ReadDir(target)
 	require.NoError(t, err)
 	require.Empty(t, entries)
@@ -30,14 +30,14 @@ func TestCheckDependenciesAdvisoryMissingTarget(t *testing.T) {
 	manifest := config.Manifest{Dependencies: map[string]config.DependencyCheck{
 		"cache": {Kind: "tcp", Policy: "advisory"},
 	}}
-	require.NoError(t, CheckDependencies(context.Background(), manifest, config.Setup{}))
+	require.NoError(t, CheckDependencies(context.Background(), manifest, config.Setup{}, ""))
 }
 
 func TestCheckDependenciesRequiredMissingTarget(t *testing.T) {
 	manifest := config.Manifest{Dependencies: map[string]config.DependencyCheck{
 		"database": {Kind: "tcp", Policy: "required"},
 	}}
-	err := CheckDependencies(context.Background(), manifest, config.Setup{})
+	err := CheckDependencies(context.Background(), manifest, config.Setup{}, "")
 	require.EqualError(t, err, "required dependency healthcheck failed: database")
 }
 
@@ -52,7 +52,7 @@ func TestCheckDependenciesTCP(t *testing.T) {
 	setup := config.Setup{Dependencies: map[string]config.DependencyTarget{
 		"database": {Target: listener.Addr().String()},
 	}}
-	require.NoError(t, CheckDependencies(context.Background(), manifest, setup))
+	require.NoError(t, CheckDependencies(context.Background(), manifest, setup, ""))
 }
 
 func TestCheckDependenciesFilesystemReadFailure(t *testing.T) {
@@ -62,6 +62,6 @@ func TestCheckDependenciesFilesystemReadFailure(t *testing.T) {
 	setup := config.Setup{Dependencies: map[string]config.DependencyTarget{
 		"data": {Target: filepath.Join(t.TempDir(), "missing")},
 	}}
-	err := CheckDependencies(context.Background(), manifest, setup)
+	err := CheckDependencies(context.Background(), manifest, setup, "")
 	require.Error(t, err)
 }

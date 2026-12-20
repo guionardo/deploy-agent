@@ -144,7 +144,7 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 	if m.current != nil && m.state.State == StateActive && m.state.Revision == revision {
 		return nil
 	}
-	if err := health.CheckDependencies(ctx, manifest, setup); err != nil {
+	if err := health.CheckDependencies(ctx, manifest, setup, setupPath); err != nil {
 		_ = m.transition(StateFailed, "dependency_readiness_failed", revision)
 		return err
 	}

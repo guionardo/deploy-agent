@@ -23,12 +23,12 @@ The first implementation supports:
 
 | Kind | Evidence collected |
 |---|---|
-| `tcp` | Opens and closes a TCP connection to the setup target. This covers basic reachability for databases and brokers; it does not select a database driver, authenticate or perform a protocol handshake. Engine-aware database probes are tracked in issue #41. |
+| `tcp` | Opens and closes a TCP connection to the setup target. This covers basic reachability for services; it does not authenticate or perform a protocol handshake. `database` is the explicit kind for engine-aware probes. |
 | `filesystem` | Checks existence, read access and/or directory write access. Write access uses an exclusive temporary file and removes only that file. |
 
 Checks run before a new release is activated, using the agent's effective permissions. A `required` failure blocks activation; `advisory` emits a warning and allows activation. Each check has a bounded `timeout-ms` (default 1000, maximum 60000). Credentials, raw responses and targets are not written to the log.
 
-Protocol-specific database/broker probes and minimum-free-space checks remain future extensions. See the [lifecycle rules](deployment-lifecycle.md#dependency-readiness).
+Database checks require an explicit engine and a setup-local secret reference. The first supported engines are `postgres` and `mysql`; unsupported engines fail validation instead of falling back to TCP. Oracle and minimum-free-space checks remain future extensions. See the [lifecycle rules](deployment-lifecycle.md#dependency-readiness).
 
 ## Configuration model
 
@@ -84,9 +84,10 @@ max-attempts = 2
 backoff-ms = 100
 
 [dependencies.database]
-kind = "tcp"
+kind = "database"
+engine = "postgres"
 policy = "required"
-timeout-ms = 1000
+timeout-ms = 2000
 
 [process.web.environment]
 PUBLIC_URL = "env:PUBLIC_URL"
@@ -107,7 +108,7 @@ name = "my-app"
 provider = "file"
 
 [dependencies.database]
-target = "127.0.0.1:5432"
+connection = "secret:DATABASE_URL"
 ```
 
 `app.env`:
