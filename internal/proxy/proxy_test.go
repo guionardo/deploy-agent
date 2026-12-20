@@ -58,6 +58,34 @@ func TestDrainWaitsForAcceptedRequest(t *testing.T) {
 	require.NoError(t, p.Drain(context.Background()))
 }
 
+func TestDrainPreviousWaitsOnlyForReplacedBackend(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	transport := roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if request.URL.Host == "backend-a" {
+			close(started)
+			<-release
+		}
+		return response(request.URL.Host), nil
+	})
+	p := New(transport)
+	a, err := url.Parse("http://backend-a")
+	require.NoError(t, err)
+	require.NoError(t, p.Switch(a))
+	go p.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "http://proxy", nil))
+	<-started
+	b, err := url.Parse("http://backend-b")
+	require.NoError(t, err)
+	require.NoError(t, p.Switch(b))
+	require.Equal(t, "backend-b", requestBody(p))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	require.ErrorIs(t, p.DrainPrevious(ctx), context.DeadlineExceeded)
+	close(release)
+	require.NoError(t, p.DrainPrevious(context.Background()))
+}
+
 func response(body string) *http.Response {
 	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}
 }

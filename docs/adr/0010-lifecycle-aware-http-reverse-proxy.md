@@ -11,6 +11,8 @@ Application activation needs health gating, maintenance behavior, and request dr
 
 Propose an integrated lifecycle-aware HTTP proxy using dynamic loopback ports and explicit trusted-proxy/header rules. Caddy and the Go standard library are research references; no implementation is selected here.
 
+While no ready backend is available, or while an application is updating or unhealthy, the proxy returns `503 Service Unavailable`, a short maintenance message, and `Retry-After` without exposing backend details. Transient failures may be retried with bounded exponential backoff and jitter only for safe or explicitly idempotent requests; non-idempotent requests are never retried automatically.
+
 ## Consequences
 
 Proxy behavior becomes part of deployment correctness and security. TLS/tunnel ownership remains external unless later decided.
