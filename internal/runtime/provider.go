@@ -16,10 +16,11 @@ func Command(manifest config.Manifest) ([]string, error) {
 	case "generic":
 		return append([]string{}, manifest.Command...), nil
 	case "python-uv":
-		if manifest.Command[0] != "uv" {
-			return nil, errors.New("runtime: python-uv command must start with uv")
+		if manifest.Command[0] == "uv" {
+			return append([]string{}, manifest.Command...), nil
 		}
-		return append([]string{}, manifest.Command...), nil
+		command := []string{"uv", "run"}
+		return append(command, manifest.Command...), nil
 	default:
 		return nil, errors.New("runtime: unsupported provider")
 	}

@@ -31,6 +31,10 @@ Each enabled check has a deadline and an explicit policy. A required check must 
 
 ## Configuration model
 
+For `runtime.provider = "python-uv"`, a command that does not start with
+`uv` is executed as `uv run <command>`. Commands already starting with `uv`
+are preserved as declared.
+
 The universal application manifest is `deploy-agent.toml`. It is the canonical, runtime-agnostic description of portable deployment intent: source identity, runtime provider, build/prepare steps, process command, health checks, proxy intent, and migration policy. It must not contain machine-local credentials.
 
 Runtime-native files remain owned by their providers. For the initial Python provider, `pyproject.toml` describes Python project metadata and dependencies and is not the agent's deployment manifest. A future PHP, Ruby, Node.js, or other provider may read its ecosystem's native files without changing the Deploy Agent contract.
