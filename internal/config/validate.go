@@ -19,8 +19,15 @@ type manifest struct {
 	Runtime       struct{ Provider, Version string }
 	Process       struct {
 		Web struct {
-			Command     []string
-			Health      *struct{ Path string }
+			Command []string
+			Health  *struct{ Path string }
+			Proxy   *struct {
+				Retry *struct {
+					MaxAttempts  int `toml:"max-attempts"`
+					BackoffMS    int `toml:"backoff-ms"`
+					MaxBackoffMS int `toml:"max-backoff-ms"`
+				}
+			}
 			Environment map[string]string
 			Dotenv      []string
 		}
@@ -32,8 +39,16 @@ type manifest struct {
 type Manifest struct {
 	Command     []string
 	HealthPath  string
+	ProxyRetry  ProxyRetry
 	Environment map[string]string
 	Dotenv      []string
+}
+
+// ProxyRetry contains bounded retry settings for safe proxy requests.
+type ProxyRetry struct {
+	MaxAttempts  int
+	BackoffMS    int
+	MaxBackoffMS int
 }
 
 type installation struct {
@@ -104,6 +119,20 @@ func LoadManifest(manifestPath string) (Manifest, error) {
 			return Manifest{}, errors.New("manifest: process.web.health.path must be an absolute URL path")
 		}
 	}
+	retry := ProxyRetry{MaxAttempts: 2, BackoffMS: 50, MaxBackoffMS: 500}
+	if web.Proxy != nil && web.Proxy.Retry != nil {
+		retry = ProxyRetry{
+			MaxAttempts:  web.Proxy.Retry.MaxAttempts,
+			BackoffMS:    web.Proxy.Retry.BackoffMS,
+			MaxBackoffMS: web.Proxy.Retry.MaxBackoffMS,
+		}
+		if retry.MaxAttempts < 1 || retry.MaxAttempts > 10 {
+			return Manifest{}, errors.New("manifest: process.web.proxy.retry.max-attempts must be between 1 and 10")
+		}
+		if retry.BackoffMS < 0 || retry.MaxBackoffMS < retry.BackoffMS || retry.MaxBackoffMS > 60000 {
+			return Manifest{}, errors.New("manifest: process.web.proxy.retry backoff values are invalid")
+		}
+	}
 	for name, reference := range web.Environment {
 		if err := validateEnvironmentReference(name, reference); err != nil {
 			return Manifest{}, fmt.Errorf("manifest: %w", err)
@@ -119,6 +148,7 @@ func LoadManifest(manifestPath string) (Manifest, error) {
 	}
 	manifest := Manifest{
 		Command:     append([]string{}, web.Command...),
+		ProxyRetry:  retry,
 		Environment: web.Environment,
 		Dotenv:      append([]string{}, web.Dotenv...),
 	}
