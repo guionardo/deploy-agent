@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -153,7 +152,7 @@ func serveCommand() *cobra.Command {
 		Short: "Run the application with lifecycle-aware proxying",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			resolvedManifest, err := resolveReleaseManifest(manifestPath, releaseDir, cmd.Flags().Changed("manifest"))
+			resolvedManifest, err := resolveReleaseManifest(manifestPath, releaseDir, setupPath, cmd.Flags().Changed("manifest"))
 			if err != nil {
 				return err
 			}
@@ -228,14 +227,14 @@ func serveCommand() *cobra.Command {
 	command.Flags().StringArrayVar(&baseEnv, "env", nil, "explicit base environment entry NAME=VALUE (repeatable)")
 	return command
 }
-func resolveReleaseManifest(manifestPath, releaseDir string, manifestChanged bool) (string, error) {
+func resolveReleaseManifest(manifestPath, releaseDir, setupPath string, manifestChanged bool) (string, error) {
 	if releaseDir == "" {
 		return manifestPath, nil
 	}
 	if manifestChanged {
 		return "", errors.New("serve: --manifest and --release are mutually exclusive")
 	}
-	return filepath.Join(releaseDir, "deploy-agent.toml"), nil
+	return release.PreparedManifest(setupPath, releaseDir)
 }
 
 func newProxy(manifest config.Manifest) *proxy.Proxy {
