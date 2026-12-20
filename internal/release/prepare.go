@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
@@ -58,6 +59,7 @@ func Prepare(setupPath string) (string, error) {
 		if _, err := PreparedManifest(setupPath, destination); err != nil {
 			return "", fmt.Errorf("release is already prepared but invalid: %w", err)
 		}
+		slog.Info("release already prepared", "digest", pin)
 		return destination, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err
@@ -77,6 +79,7 @@ func Prepare(setupPath string) (string, error) {
 	if err := cleanup(setup, releases, pin); err != nil {
 		return "", err
 	}
+	slog.Info("release prepared", "digest", pin)
 	return destination, nil
 }
 
