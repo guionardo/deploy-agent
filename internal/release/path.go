@@ -5,15 +5,21 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/guionardo/deploy-agent/internal/config"
 )
 
 // PreparedManifest returns the manifest of a release owned by setupPath.
 func PreparedManifest(setupPath, releaseDir string) (string, error) {
+	setup, err := config.LoadSetupConfig(setupPath)
+	if err != nil {
+		return "", err
+	}
 	setupRoot, err := filepath.Abs(filepath.Dir(setupPath))
 	if err != nil {
 		return "", errors.New("release: invalid setup path")
 	}
-	expectedRoot, err := filepath.EvalSymlinks(filepath.Join(setupRoot, ".deploy-agent", "releases"))
+	expectedRoot, err := filepath.EvalSymlinks(filepath.Join(setupRoot, ".deploy-agent", setup.Name, "releases"))
 	if err != nil {
 		return "", errors.New("release: prepared releases directory is unavailable")
 	}

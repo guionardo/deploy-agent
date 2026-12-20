@@ -22,7 +22,7 @@ In a dedicated setup directory, add a trusted [SHA-256 pin](docs/configuration.m
 deploy-agent status
 deploy-agent reconcile --artifact release.zip
 deploy-agent prepare
-deploy-agent serve --release .deploy-agent/releases/<digest> --setup setup.toml --port 9000
+deploy-agent serve --release .deploy-agent/<setup-name>/releases/<digest> --setup setup.toml --port 9000
 deploy-agent status
 ```
 

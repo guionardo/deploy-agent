@@ -19,10 +19,11 @@ import (
 // Prepare verifies the staged archive and extracts it into a private release
 // directory. It does not activate the release or change the current process.
 func Prepare(setupPath string) (string, error) {
-	pin, err := config.LoadSetup(setupPath)
+	setup, err := config.LoadSetupConfig(setupPath)
 	if err != nil {
 		return "", err
 	}
+	pin := setup.SourceSHA256
 	if pin == "" {
 		return "", errors.New("setup: source.sha256 is required for preparation")
 	}
@@ -40,7 +41,7 @@ func Prepare(setupPath string) (string, error) {
 	}
 	defer archive.Close()
 
-	releases := filepath.Join(root, ".deploy-agent", "releases")
+	releases := filepath.Join(root, ".deploy-agent", setup.Name, "releases")
 	if err := os.MkdirAll(releases, 0700); err != nil {
 		return "", fmt.Errorf("release directory: %w", err)
 	}
