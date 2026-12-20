@@ -67,7 +67,9 @@ The agent reads `deploy-agent.toml` for deployment behavior, while the selected 
 
 Environment resolution is explicit and ordered: validated setup values, secret references resolved by the secret store, declared dotenv files, then narrowly scoped inherited values. The implementation must define precedence, redaction, encoding, and whether a value is allowed in logs before accepting a manifest.
 
-The implemented manifest references use `[process.web.environment]` entries with `env:NAME`, `secret:NAME`, or `inherit:NAME` values. Only declared names are resolved. `inherit:NAME` is the explicit opt-in for a value supplied by the supervisor; the agent does not copy the host environment wholesale.
+The implemented manifest references use `[process.web.environment]` entries with `env:NAME`, `secret:NAME`, `dotenv:NAME`, or `inherit:NAME` values. Only declared names are resolved. `inherit:NAME` is the explicit opt-in for a value supplied by the supervisor; the agent does not copy the host environment wholesale.
+
+Declare dotenv files with `process.web.dotenv = ["app.env"]`. Files are resolved relative to the manifest, accept simple `NAME=VALUE` entries (including `export NAME=VALUE`), and do not perform shell expansion.
 
 The encrypted vault uses `gs-secrets v0.6.0` through its Go library. Secret values are never accepted as command-line arguments, and `secret list` returns names only.
 
