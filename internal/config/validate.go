@@ -42,6 +42,8 @@ type manifest struct {
 // runtime provider.
 type Manifest struct {
 	Command     []string
+	Provider    string
+	Version     string
 	HealthPath  string
 	ProxyRetry  ProxyRetry
 	Restart     ProcessRestart
@@ -166,6 +168,8 @@ func LoadManifest(manifestPath string) (Manifest, error) {
 	}
 	manifest := Manifest{
 		Command:     append([]string{}, web.Command...),
+		Provider:    app.Runtime.Provider,
+		Version:     app.Runtime.Version,
 		ProxyRetry:  retry,
 		Restart:     restart,
 		Environment: web.Environment,
