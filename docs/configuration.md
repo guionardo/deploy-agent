@@ -15,19 +15,20 @@ The optional `[source]` table in `setup.toml` must contain `sha256` as a string 
 
 Use a separate private directory for each setup. Both commands accept `--setup PATH` and store artifacts beside that file under `.deploy-agent/`. The `--artifact` path is relative to the current working directory unless absolute. After staging, `deploy-agent prepare --setup setup.toml` verifies and extracts the archive into a private release directory. Preparation never activates the release. `serve --release` accepts only a prepared directory owned by that setup and containing `deploy-agent.toml`; it runs the release through the readiness and proxy gates and records it as active only after readiness succeeds. `release list` shows the prepared release paths and marks the active one, so an operator can select a retained path for a manual rollback with `serve --release`. `serve --active` resolves that setup-scoped pointer and repeats the readiness check. When `[update].retain-releases` is configured, `prepare` removes only older prepared directories beyond the active release and the configured number of previous releases; cleanup is disabled when the option is absent.
 
-## Proposed dependency checks
+## Dependency checks
 
-Checks are opt-in and outside the current v1 validator. The application manifest may declare logical dependencies and the capability each needs. The local setup authorizes each target, binds addresses, paths and secret references, and sets timeouts, intervals, thresholds and severity. A release cannot independently select arbitrary hosts, filesystem paths or executable probes.
+Checks are opt-in. The portable manifest declares the logical dependency, probe kind and policy; the local setup supplies the target. A release cannot independently select arbitrary hosts or filesystem paths.
 
-| Dependency | Evidence to collect |
+The first implementation supports:
+
+| Kind | Evidence collected |
 |---|---|
-| Database | Establish an authenticated connection and optionally run a bounded, read-only ping. |
-| Message broker | Verify connectivity and the required protocol handshake without publishing or consuming messages. |
-| Filesystem | Check existence, expected file or directory type, read access, write access and minimum free bytes on the target volume as configured. |
+| `tcp` | Opens and closes a TCP connection to the setup target. This covers basic reachability for databases and brokers; it does not authenticate or perform a protocol handshake. |
+| `filesystem` | Checks existence, read access and/or directory write access. Write access uses an exclusive temporary file and removes only that file. |
 
-Run probes with the application's effective permissions. For directory write checks, create an exclusive temporary file and remove only that file. Never truncate existing data. Report cleanup errors. Use the application's own readiness endpoint when the agent cannot safely reproduce the required identity or access.
+Checks run before a new release is activated, using the agent's effective permissions. A `required` failure blocks activation; `advisory` emits a warning and allows activation. Each check has a bounded `timeout-ms` (default 1000, maximum 60000). Credentials, raw responses and targets are not written to the log.
 
-Each enabled check has a deadline and an explicit policy. A required check must succeed before activation. An advisory failure emits a warning. Limit retries and redact credentials, connection strings and raw responses. See the [lifecycle rules](deployment-lifecycle.md#dependency-readiness).
+Protocol-specific database/broker probes and minimum-free-space checks remain future extensions. See the [lifecycle rules](deployment-lifecycle.md#dependency-readiness).
 
 ## Configuration model
 
@@ -82,6 +83,11 @@ max-backoff-ms = 500
 max-attempts = 2
 backoff-ms = 100
 
+[dependencies.database]
+kind = "tcp"
+policy = "required"
+timeout-ms = 1000
+
 [process.web.environment]
 PUBLIC_URL = "env:PUBLIC_URL"
 API_TOKEN = "secret:API_TOKEN"
@@ -99,6 +105,9 @@ name = "my-app"
 
 [secrets]
 provider = "file"
+
+[dependencies.database]
+target = "127.0.0.1:5432"
 ```
 
 `app.env`:
