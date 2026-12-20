@@ -9,13 +9,13 @@ import (
 	"net"
 	"os"
 	"sort"
-	"time"
 	"strings"
+	"time"
 
 	_ "github.com/go-sql-driver/mysql"
-	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/guionardo/deploy-agent/internal/config"
 	"github.com/guionardo/deploy-agent/internal/setupstore"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 // CheckDependencies runs the manifest's opt-in dependency probes before activation.
