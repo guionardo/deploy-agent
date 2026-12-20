@@ -126,7 +126,7 @@ engine = "oracle"
 	require.NoError(t, os.WriteFile(path, []byte(manifest), 0600))
 
 	_, err := LoadManifest(path)
-	require.ErrorContains(t, err, "engine must be postgres or mysql")
+	require.ErrorContains(t, err, "engine must be postgres, mysql, or sqlite")
 }
 
 func TestValidateDatabaseRequiresConnectionReference(t *testing.T) {

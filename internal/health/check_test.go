@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/guionardo/deploy-agent/internal/config"
+	"github.com/guionardo/deploy-agent/internal/setupstore"
 	"github.com/stretchr/testify/require"
 )
 
@@ -64,4 +65,13 @@ func TestCheckDependenciesFilesystemReadFailure(t *testing.T) {
 	}}
 	err := CheckDependencies(context.Background(), manifest, setup, "")
 	require.Error(t, err)
+}
+
+func TestProbeDatabaseSQLite(t *testing.T) {
+	dir := t.TempDir()
+	setupPath := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(setupPath, []byte("schema-version=1\n[setup]\nname='demo'\n"), 0600))
+	require.NoError(t, setupstore.SecretSet(setupPath, "DATABASE_URL", "file:deploy-agent-health?mode=memory&cache=shared"))
+
+	require.NoError(t, probeDatabase(context.Background(), "sqlite", "secret:DATABASE_URL", setupPath))
 }
