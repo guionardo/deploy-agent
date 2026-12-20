@@ -24,4 +24,3 @@ func TestCommandRejectsUnsupportedProvider(t *testing.T) {
 	_, err := Command(config.Manifest{Provider: "ruby", Command: []string{"ruby"}})
 	require.ErrorContains(t, err, "unsupported provider")
 }
-
