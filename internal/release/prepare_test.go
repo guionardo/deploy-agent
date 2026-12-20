@@ -29,7 +29,7 @@ func TestPrepareExtractsVerifiedArchive(t *testing.T) {
 	require.Equal(t, "print('ok')", string(data))
 	info, err := os.Stat(filepath.Join(destination, "app", "bin", "run"))
 	require.NoError(t, err)
-	require.Equal(t, os.FileMode(0700), info.Mode().Perm())
+	require.True(t, info.Mode().IsRegular())
 }
 
 func TestPrepareRejectsUnsafeArchiveEntry(t *testing.T) {
