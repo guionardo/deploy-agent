@@ -19,6 +19,7 @@ import (
 
 	"github.com/guionardo/deploy-agent/internal/config"
 	"github.com/guionardo/deploy-agent/internal/environment"
+	"github.com/guionardo/deploy-agent/internal/health"
 	"github.com/guionardo/deploy-agent/internal/process"
 	"github.com/guionardo/deploy-agent/internal/proxy"
 	runtimeprovider "github.com/guionardo/deploy-agent/internal/runtime"
@@ -109,6 +110,10 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 	if err != nil {
 		return err
 	}
+	setup, err := config.LoadSetupConfig(setupPath)
+	if err != nil {
+		return err
+	}
 	resolved, err := environment.Resolve(manifestPath, setupPath, parseEnvironment(baseEnv))
 	if err != nil {
 		return err
@@ -138,6 +143,10 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 	}
 	if m.current != nil && m.state.State == StateActive && m.state.Revision == revision {
 		return nil
+	}
+	if err := health.CheckDependencies(ctx, manifest, setup); err != nil {
+		_ = m.transition(StateFailed, "dependency_readiness_failed", revision)
+		return err
 	}
 	if err := m.transition(StateStarting, "start_requested", revision); err != nil {
 		return err
