@@ -17,7 +17,7 @@ Each digest has a versioned checkpoint in `.deploy-agent/<digest>.json`. The age
 
 An already published artifact takes precedence after successful verification, including after a crash before the final checkpoint or an upgrade from an older cache. A corrupt published artifact, corrupt ready copy or invalid checkpoint stops reconciliation for investigation. Status only checks the published bytes. Old digests and unreferenced temporary files require manual cleanup while the agent is stopped.
 
-This covers process interruption during local staging for REQ-007 and REQ-008. Power-loss durability, full transition history, extraction, publisher authentication, activation and automated retention remain future work. Staging leaves application data untouched.
+This covers process interruption during local staging for REQ-007 and REQ-008. Power-loss durability, full transition history and publisher authentication remain future work. Preparation, activation and setup-scoped retention leave application data untouched.
 
 ## Proposed full lifecycle
 
