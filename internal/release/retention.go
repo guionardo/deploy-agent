@@ -34,6 +34,9 @@ func cleanup(setup config.Setup, releases, candidate string) error {
 
 	keep := map[string]bool{candidate: true}
 	if active != "" {
+		if filepath.Base(active) != active || active == "." || active == ".." || strings.ContainsRune(active, 0) || strings.ContainsAny(active, string(filepath.Separator)+"/\\") {
+			return errors.New("release retention: invalid active pointer")
+		}
 		keep[active] = true
 	}
 	candidates := make([]releaseEntry, 0, len(entries))
