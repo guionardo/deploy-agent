@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -28,8 +29,10 @@ func Paths(setupPath string) (envFile, secretFile string, err error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return "", "", fmt.Errorf("setup store directory: %w", err)
 	}
-	if err := os.Chmod(dir, 0700); err != nil {
-		return "", "", fmt.Errorf("setup store permissions: %w", err)
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(dir, 0700); err != nil {
+			return "", "", fmt.Errorf("setup store permissions: %w", err)
+		}
 	}
 	return filepath.Join(dir, "env.toml"), filepath.Join(dir, "secrets.store"), nil
 }
@@ -170,9 +173,11 @@ func writeTOML(path string, values map[string]string) error {
 	}
 	tmpName := tmp.Name()
 	defer os.Remove(tmpName)
-	if err := tmp.Chmod(0600); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("environment store permissions: %w", err)
+	if runtime.GOOS != "windows" {
+		if err := tmp.Chmod(0600); err != nil {
+			_ = tmp.Close()
+			return fmt.Errorf("environment store permissions: %w", err)
+		}
 	}
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
