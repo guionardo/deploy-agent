@@ -51,6 +51,27 @@ func TestPrepareRejectsSymlink(t *testing.T) {
 	require.ErrorContains(t, err, "unsupported entry")
 }
 
+func TestPrepareAppliesReleaseRetention(t *testing.T) {
+	dir := t.TempDir()
+	setup, _ := writePreparedFixture(t, dir, []zipEntry{{name: "deploy-agent.toml", data: "schema-version=1\n", mode: 0600}})
+	setupData, err := os.ReadFile(setup)
+	require.NoError(t, err)
+	setupData = append(setupData, []byte("\n[update]\nretain-releases=1\n")...)
+	require.NoError(t, os.WriteFile(setup, setupData, 0600))
+
+	setupRoot := filepath.Join(dir, ".deploy-agent", "demo")
+	releases := filepath.Join(setupRoot, "releases")
+	require.NoError(t, os.MkdirAll(filepath.Join(releases, "active"), 0700))
+	require.NoError(t, os.MkdirAll(filepath.Join(releases, "old"), 0700))
+	require.NoError(t, os.WriteFile(filepath.Join(setupRoot, "active"), []byte("active\n"), 0600))
+
+	destination, err := Prepare(setup)
+	require.NoError(t, err)
+	require.DirExists(t, destination)
+	require.DirExists(t, filepath.Join(releases, "active"))
+	require.NoDirExists(t, filepath.Join(releases, "old"))
+}
+
 type zipEntry struct {
 	name string
 	data string

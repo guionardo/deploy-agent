@@ -63,6 +63,9 @@ func Prepare(setupPath string) (string, error) {
 	if err := os.Rename(temporary, destination); err != nil {
 		return "", fmt.Errorf("publish prepared release: %w", err)
 	}
+	if err := cleanup(setup, releases, pin); err != nil {
+		return "", err
+	}
 	return destination, nil
 }
 

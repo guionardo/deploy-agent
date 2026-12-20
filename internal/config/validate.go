@@ -81,9 +81,10 @@ type installation struct {
 // Setup contains the local identity and release pin used by setup-scoped
 // stores.
 type Setup struct {
-	Name         string
-	SourceSHA256 string
-	SecretStore  SecretStore
+	Name           string
+	SourceSHA256   string
+	RetainReleases int
+	SecretStore    SecretStore
 }
 
 // SecretStore selects the setup's encrypted secret-key provider.
@@ -233,7 +234,8 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 		return Setup{}, errors.New("setup: update.retain-releases must be positive")
 	}
 	setup := Setup{
-		Name: local.Setup.Name,
+		Name:           local.Setup.Name,
+		RetainReleases: 0,
 		SecretStore: SecretStore{
 			Provider: local.Secrets.Provider,
 			Service:  local.Secrets.Service,
@@ -254,6 +256,9 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	}
 	if setup.SecretStore.Provider == "os" && (setup.SecretStore.Service == "" || setup.SecretStore.Account == "") {
 		return Setup{}, errors.New("setup: os secret provider requires secrets.service and secrets.account")
+	}
+	if local.Update.Retain != nil {
+		setup.RetainReleases = *local.Update.Retain
 	}
 	if local.Source == nil {
 		return setup, nil
