@@ -22,7 +22,7 @@ func TestPrepareExtractsVerifiedArchive(t *testing.T) {
 	setup, pin := writePreparedFixture(t, dir, archive)
 	destination, err := Prepare(setup)
 	require.NoError(t, err)
-	require.Equal(t, filepath.Join(dir, ".deploy-agent", "releases", pin), destination)
+	require.Equal(t, filepath.Join(dir, ".deploy-agent", "demo", "releases", pin), destination)
 
 	data, err := os.ReadFile(filepath.Join(destination, "app", "main.py"))
 	require.NoError(t, err)
