@@ -17,7 +17,7 @@ type releaseEntry struct {
 	modTime time.Time
 }
 
-func cleanup(setupPath string, setup config.Setup, releases, candidate string) error {
+func cleanup(setup config.Setup, releases, candidate string) error {
 	if setup.RetainReleases < 1 {
 		return nil
 	}
@@ -50,7 +50,10 @@ func cleanup(setupPath string, setup config.Setup, releases, candidate string) e
 	sort.Slice(candidates, func(i, j int) bool {
 		return candidates[i].modTime.After(candidates[j].modTime)
 	})
-	remaining := setup.RetainReleases - 1
+	remaining := setup.RetainReleases
+	if active != candidate {
+		remaining--
+	}
 	for _, entry := range candidates {
 		if remaining > 0 {
 			remaining--
