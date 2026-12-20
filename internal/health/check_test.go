@@ -15,7 +15,7 @@ import (
 func TestCheckDependenciesFilesystem(t *testing.T) {
 	target := t.TempDir()
 	manifest := config.Manifest{Dependencies: map[string]config.DependencyCheck{
-		"data": {Kind: "filesystem", Policy: "required", Access: []string{"exists", "read", "write"}},
+		"data": {Kind: "filesystem", Policy: "required", Access: []string{"exists", "read", "write"}, MinFreeBytes: 1},
 	}}
 	setup := config.Setup{Dependencies: map[string]config.DependencyTarget{
 		"data": {Target: target},
@@ -65,6 +65,16 @@ func TestCheckDependenciesFilesystemReadFailure(t *testing.T) {
 	}}
 	err := CheckDependencies(context.Background(), manifest, setup, "")
 	require.Error(t, err)
+}
+
+func TestCheckDependenciesFilesystemMinimumFreeFailure(t *testing.T) {
+	manifest := config.Manifest{Dependencies: map[string]config.DependencyCheck{
+		"data": {Kind: "filesystem", Policy: "required", MinFreeBytes: ^uint64(0)},
+	}}
+	setup := config.Setup{Dependencies: map[string]config.DependencyTarget{
+		"data": {Target: t.TempDir()},
+	}}
+	require.Error(t, CheckDependencies(context.Background(), manifest, setup, ""))
 }
 
 func TestProbeDatabaseSQLite(t *testing.T) {

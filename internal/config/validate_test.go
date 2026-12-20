@@ -77,13 +77,14 @@ timeout-ms = 250
 [dependencies.data]
 kind = "filesystem"
 access = ["exists", "read", "write"]
+min-free-bytes = 1
 `
 	require.NoError(t, os.WriteFile(path, []byte(manifest), 0600))
 
 	loaded, err := LoadManifest(path)
 	require.NoError(t, err)
 	require.Equal(t, DependencyCheck{Kind: "tcp", Policy: "advisory", TimeoutMS: 250}, loaded.Dependencies["database"])
-	require.Equal(t, DependencyCheck{Kind: "filesystem", Policy: "required", TimeoutMS: 1000, Access: []string{"exists", "read", "write"}}, loaded.Dependencies["data"])
+	require.Equal(t, DependencyCheck{Kind: "filesystem", Policy: "required", TimeoutMS: 1000, Access: []string{"exists", "read", "write"}, MinFreeBytes: 1}, loaded.Dependencies["data"])
 }
 
 func TestValidateRequiresDependencyTarget(t *testing.T) {
