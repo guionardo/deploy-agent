@@ -28,7 +28,7 @@ func TestPreparedManifestValidatesSetupOwnership(t *testing.T) {
 func TestPreparedManifestRejectsOutsideAndIncompletePaths(t *testing.T) {
 	dir := t.TempDir()
 	setup := filepath.Join(dir, "setup.toml")
-	releases := filepath.Join(dir, ".deploy-agent", "releases")
+	releases := filepath.Join(dir, ".deploy-agent", "demo", "releases")
 	require.NoError(t, os.MkdirAll(releases, 0700))
 	require.NoError(t, os.WriteFile(setup, []byte("schema-version=1\n[setup]\nname='demo'\n"), 0600))
 
