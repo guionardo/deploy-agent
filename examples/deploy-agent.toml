@@ -8,3 +8,8 @@ provider = "generic"
 
 [process.web]
 command = ["demo-server"]
+
+[process.web.proxy.retry]
+max-attempts = 2
+backoff-ms = 50
+max-backoff-ms = 500
