@@ -1,0 +1,239 @@
+// Package lifecycle reconciles one in-process application instance.
+package lifecycle
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/guionardo/deploy-agent/internal/config"
+	"github.com/guionardo/deploy-agent/internal/environment"
+	"github.com/guionardo/deploy-agent/internal/process"
+)
+
+const (
+	StateIdle     = "idle"
+	StateStarting = "starting"
+	StateActive   = "active"
+	StateStopping = "stopping"
+	StateFailed  = "failed"
+)
+
+type persistedState struct {
+	State    string `json:"state"`
+	Revision string `json:"revision,omitempty"`
+	Updated  string `json:"updated"`
+}
+
+type event struct {
+	Time     string `json:"time"`
+	Type     string `json:"type"`
+	State    string `json:"state"`
+	Revision string `json:"revision,omitempty"`
+	Outcome  string `json:"outcome"`
+}
+
+// Manager owns one setup's process and durable lifecycle evidence.
+type Manager struct {
+	mu        sync.Mutex
+	statePath string
+	eventPath string
+	current   *process.Instance
+	state     persistedState
+}
+
+// New creates a manager rooted beside setupPath.
+func New(setupPath string) (*Manager, error) {
+	setup, err := config.LoadSetupConfig(setupPath)
+	if err != nil {
+		return nil, err
+	}
+	abs, err := filepath.Abs(setupPath)
+	if err != nil {
+		return nil, fmt.Errorf("setup path: %w", err)
+	}
+	dir := filepath.Join(filepath.Dir(abs), ".deploy-agent", setup.Name)
+	if runtime.GOOS == "windows" {
+		dir = filepath.Join(filepath.Dir(abs), ".deploy-agent-"+setup.Name+"-lifecycle")
+	}
+	mode := os.FileMode(0700)
+	if runtime.GOOS == "windows" {
+		mode = 0777
+	}
+	if err := os.MkdirAll(dir, mode); err != nil {
+		return nil, fmt.Errorf("lifecycle directory: %w", err)
+	}
+	manager := &Manager{
+		statePath: filepath.Join(dir, "lifecycle.json"),
+		eventPath: filepath.Join(dir, "events.jsonl"),
+		state:     persistedState{State: StateIdle},
+	}
+	if err := manager.loadState(); err != nil {
+		return nil, err
+	}
+	return manager, nil
+}
+
+// Reconcile starts a new process when the desired command or environment
+// revision changes. baseEnv must be an explicit allowlist, not os.Environ().
+func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string, baseEnv []string, healthURL string) error {
+	manifest, err := config.LoadManifest(manifestPath)
+	if err != nil {
+		return err
+	}
+	resolved, err := environment.Resolve(manifestPath, setupPath, parseEnvironment(baseEnv))
+	if err != nil {
+		return err
+	}
+	env, err := environment.Apply(baseEnv, resolved)
+	if err != nil {
+		return err
+	}
+	revision := revision(manifest.Command, env)
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.current != nil {
+		select {
+		case <-m.current.Done():
+			m.current = nil
+			_ = m.transition(StateFailed, "process_exited", m.state.Revision)
+		default:
+		}
+	}
+	if m.current != nil && m.state.State == StateActive && m.state.Revision == revision {
+		return nil
+	}
+	if err := m.transition(StateStarting, "start_requested", revision); err != nil {
+		return err
+	}
+	candidate, err := process.Start(process.Spec{Command: manifest.Command, Environment: env})
+	if err != nil {
+		_ = m.transition(StateFailed, "start_failed", revision)
+		return errors.New("start application process")
+	}
+	if healthURL != "" {
+		if err := process.WaitReady(ctx, healthURL, nil, 100*time.Millisecond); err != nil {
+			_ = candidate.Stop(context.Background())
+			_ = m.transition(StateFailed, "readiness_failed", revision)
+			return errors.New("application readiness failed")
+		}
+	}
+	if m.current != nil {
+		if err := m.current.Stop(ctx); err != nil {
+			_ = candidate.Stop(context.Background())
+			_ = m.transition(StateFailed, "stop_previous_failed", revision)
+			return errors.New("stop previous application process")
+		}
+	}
+	m.current = candidate
+	return m.transition(StateActive, "process_active", revision)
+}
+
+// Stop stops the active process and persists the idle state.
+func (m *Manager) Stop(ctx context.Context) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.current == nil {
+		return m.transition(StateIdle, "stop_noop", m.state.Revision)
+	}
+	if err := m.transition(StateStopping, "stop_requested", m.state.Revision); err != nil {
+		return err
+	}
+	if err := m.current.Stop(ctx); err != nil {
+		_ = m.transition(StateFailed, "stop_failed", m.state.Revision)
+		return errors.New("stop application process")
+	}
+	m.current = nil
+	return m.transition(StateIdle, "process_idle", "")
+}
+
+func (m *Manager) loadState() error {
+	data, err := os.ReadFile(m.statePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return m.persist()
+	}
+	if err != nil {
+		return fmt.Errorf("read lifecycle state: %w", err)
+	}
+	if err := json.Unmarshal(data, &m.state); err != nil {
+		return errors.New("invalid lifecycle state")
+	}
+	return nil
+}
+
+func (m *Manager) transition(state, kind, revision string) error {
+	m.state = persistedState{State: state, Revision: revision, Updated: time.Now().UTC().Format(time.RFC3339Nano)}
+	if err := m.persist(); err != nil {
+		return err
+	}
+	return m.log(event{Time: m.state.Updated, Type: kind, State: state, Revision: revision, Outcome: "success"})
+}
+
+func (m *Manager) persist() error {
+	data, err := json.Marshal(m.state)
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(m.statePath), ".lifecycle-*")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	defer os.Remove(name)
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(name, m.statePath)
+}
+
+func (m *Manager) log(value event) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	file, err := os.OpenFile(m.eventPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	_, err = file.Write(append(data, '\n'))
+	return err
+}
+
+func revision(command, env []string) string {
+	values := append([]string{}, command...)
+	values = append(values, env...)
+	sort.Strings(values)
+	hash := sha256.Sum256([]byte(strings.Join(values, "\x00")))
+	return hex.EncodeToString(hash[:])
+}
+
+func parseEnvironment(entries []string) map[string]string {
+	values := make(map[string]string, len(entries))
+	for _, entry := range entries {
+		name, value, ok := strings.Cut(entry, "=")
+		if ok {
+			values[name] = value
+		}
+	}
+	return values
+}
