@@ -33,8 +33,8 @@ type manifest struct {
 				MaxAttempts int `toml:"max-attempts"`
 				BackoffMS   int `toml:"backoff-ms"`
 			}
-			Environment  map[string]string
-			Dotenv       []string
+			Environment map[string]string
+			Dotenv      []string
 		}
 	}
 }
