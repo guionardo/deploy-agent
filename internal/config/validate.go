@@ -15,10 +15,10 @@ import (
 
 type manifest struct {
 	SchemaVersion int `toml:"schema-version"`
-	Application  struct{ Name string }
-	Runtime      struct{ Provider, Version string }
-	Dependencies map[string]DependencyCheck
-	Process      struct {
+	Application   struct{ Name string }
+	Runtime       struct{ Provider, Version string }
+	Dependencies  map[string]DependencyCheck
+	Process       struct {
 		Web struct {
 			Command []string
 			Health  *struct{ Path string }
@@ -50,7 +50,7 @@ type Manifest struct {
 	Restart      ProcessRestart
 	Environment  map[string]string
 	Dotenv       []string
-	Dependencies map[string]DependencyCheck
+	Dependencies  map[string]DependencyCheck
 }
 
 // ProxyRetry contains bounded retry settings for safe proxy requests.
@@ -197,11 +197,11 @@ func LoadManifest(manifestPath string) (Manifest, error) {
 		return Manifest{}, err
 	}
 	manifest := Manifest{
-		Command:     append([]string{}, web.Command...),
-		Provider:    app.Runtime.Provider,
-		Version:     app.Runtime.Version,
-		ProxyRetry:  retry,
-		Restart:     restart,
+		Command:      append([]string{}, web.Command...),
+		Provider:     app.Runtime.Provider,
+		Version:      app.Runtime.Version,
+		ProxyRetry:   retry,
+		Restart:      restart,
 		Environment:  web.Environment,
 		Dotenv:       append([]string{}, web.Dotenv...),
 		Dependencies: dependencies,
