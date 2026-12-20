@@ -23,6 +23,7 @@ deploy-agent status
 deploy-agent reconcile --artifact release.zip
 deploy-agent prepare
 deploy-agent serve --release .deploy-agent/<setup-name>/releases/<digest> --setup setup.toml --port 9000
+deploy-agent release list --setup setup.toml
 deploy-agent status
 ```
 
