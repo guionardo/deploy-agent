@@ -193,6 +193,12 @@ func (m *Manager) Stop(ctx context.Context) error {
 	if err := m.transition(StateStopping, "stop_requested", m.state.Revision); err != nil {
 		return err
 	}
+	if m.proxy != nil {
+		if err := m.proxy.Drain(ctx); err != nil {
+			_ = m.transition(StateFailed, "proxy_drain_failed", m.state.Revision)
+			return errors.New("drain proxy")
+		}
+	}
 	if err := m.current.Stop(ctx); err != nil {
 		_ = m.transition(StateFailed, "stop_failed", m.state.Revision)
 		return errors.New("stop application process")
