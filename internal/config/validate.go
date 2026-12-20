@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -92,6 +93,9 @@ type installation struct {
 	Update struct {
 		Retain *int `toml:"retain-releases"`
 	}
+	Observability struct {
+		Endpoint string
+	}
 	Dependencies map[string]DependencyTarget
 }
 
@@ -102,7 +106,13 @@ type Setup struct {
 	SourceSHA256   string
 	RetainReleases int
 	SecretStore    SecretStore
+	Observability  Observability
 	Dependencies   map[string]DependencyTarget
+}
+
+// Observability configures optional lifecycle event publication.
+type Observability struct {
+	Endpoint string
 }
 
 // SecretStore selects the setup's encrypted secret-key provider.
@@ -327,6 +337,15 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	if n := local.Update.Retain; n != nil && *n < 1 {
 		return Setup{}, errors.New("setup: update.retain-releases must be positive")
 	}
+	if endpoint := strings.TrimSpace(local.Observability.Endpoint); endpoint != "" {
+		parsed, err := url.Parse(endpoint)
+		if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+			return Setup{}, errors.New("setup: observability.endpoint must be an absolute HTTP(S) URL without credentials or fragments")
+		}
+		if parsed.Scheme == "http" && !loopbackHost(parsed.Hostname()) {
+			return Setup{}, errors.New("setup: observability.endpoint must use HTTPS unless it targets loopback")
+		}
+	}
 	setup := Setup{
 		Name:           local.Setup.Name,
 		RetainReleases: 0,
@@ -335,6 +354,7 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 			Service:  local.Secrets.Service,
 			Account:  local.Secrets.Account,
 		},
+		Observability: Observability{Endpoint: strings.TrimSpace(local.Observability.Endpoint)},
 	}
 	if setup.SecretStore.Provider == "" {
 		setup.SecretStore.Provider = "file"
@@ -379,6 +399,14 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	}
 	setup.SourceSHA256 = hex.EncodeToString(digest)
 	return setup, nil
+}
+
+func loopbackHost(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func decode(path string, dst any) error {

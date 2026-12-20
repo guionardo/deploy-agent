@@ -219,6 +219,7 @@ func serveCommand() *cobra.Command {
 			go func() { serverErrors <- server.Serve(listener) }()
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
 			defer stop()
+			defer func() { _ = manager.Close(context.Background()) }()
 			if err := manager.Reconcile(ctx, manifestPath, setupPath, baseEnv, backendAddress); err != nil {
 				_ = server.Shutdown(context.Background())
 				return err

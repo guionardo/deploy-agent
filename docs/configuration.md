@@ -5,7 +5,7 @@
 `deploy-agent validate` supports the following configuration subset. Both documents require integer `schema-version = 1`. Unknown fields and unsupported versions fail validation. The validator does not execute processes; runtime lifecycle and process supervision are provided by `serve`.
 
 - [Application manifest](../examples/deploy-agent.toml) requires nonblank `application.name`, `runtime.provider` and a string array `process.web.command` starting with an executable name. Optional fields are `runtime.version` (string) and `process.web.health.path` (absolute path without query or fragment). Executable availability is checked during lifecycle reconciliation before a process starts. The implemented runtime boundary currently supports `generic` and `python-uv`; `python-uv` commands must start with `uv`.
-- [Local setup](../examples/setup.toml) requires a nonblank `setup.name`. Optional `update.retain-releases` counts previous releases and must be at least one when supplied. Optional `[secrets]` selects `file` (default) or `os`; the latter uses the host credential store with its configured service and account. Validation performs no cleanup.
+- [Local setup](../examples/setup.toml) requires a nonblank `setup.name`. Optional `update.retain-releases` counts previous releases and must be at least one when supplied. Optional `[observability].endpoint` publishes sanitized lifecycle events through OTLP/HTTP; HTTPS is required for remote endpoints, while HTTP is accepted only for loopback. Optional `[secrets]` selects `file` (default) or `os`; the latter uses the host credential store with its configured service and account. Validation performs no cleanup.
 
 Schema versions describe format compatibility. Each file can change independently without a schema bump. Tracking applied revisions belongs to reconciliation. Parser diagnostics omit input excerpts to avoid disclosing values.
 
@@ -110,6 +110,10 @@ provider = "file"
 
 [dependencies.database]
 connection = "secret:DATABASE_URL"
+
+[observability]
+# HTTP is intentionally limited to a collector on this host.
+endpoint = "http://127.0.0.1:4318/v1/logs"
 ```
 
 `app.env`:
@@ -140,3 +144,5 @@ The encrypted vault uses `gs-secrets v0.6.0` through its Go library. Secret valu
 Setup-scoped values are managed through the CLI rather than by editing vault files directly. For example, `deploy-agent env list`, `deploy-agent env set NAME VALUE`, and `deploy-agent env unset NAME` manage non-secret environment values. Secret commands such as `deploy-agent secret set NAME` and `deploy-agent secret unset NAME` operate on the encrypted vault; secret input should come from a prompt or standard input, and secret contents must never be printed. Listing secret names or revision metadata may be allowed, but listing secret values is not.
 
 Configuration and secret revisions are independent of application release revisions. Rotation must not require a new application release. Configuration changes must be reconciled atomically from the observer's perspective, with the old process retained until the new process passes its lifecycle gates.
+
+When an observability endpoint is configured, the agent continues writing the local JSONL event log first and publishes the same sanitized event asynchronously. The bounded exporter queue and network failures do not block deployment, rollback, readiness, or supervision. Events are flushed when `serve` shuts down; events dropped because the queue is full remain only in the local log.
