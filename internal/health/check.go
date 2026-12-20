@@ -2,6 +2,7 @@ package health
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -9,13 +10,17 @@ import (
 	"os"
 	"sort"
 	"time"
+	"strings"
 
+	_ "github.com/go-sql-driver/mysql"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/guionardo/deploy-agent/internal/config"
+	"github.com/guionardo/deploy-agent/internal/setupstore"
 )
 
 // CheckDependencies runs the manifest's opt-in dependency probes before activation.
 // Targets come from setup so a release cannot redirect a probe to an arbitrary host or path.
-func CheckDependencies(ctx context.Context, manifest config.Manifest, setup config.Setup) error {
+func CheckDependencies(ctx context.Context, manifest config.Manifest, setup config.Setup, setupPath string) error {
 	names := make([]string, 0, len(manifest.Dependencies))
 	for name := range manifest.Dependencies {
 		names = append(names, name)
@@ -37,7 +42,7 @@ func CheckDependencies(ctx context.Context, manifest config.Manifest, setup conf
 			timeout = time.Second
 		}
 		probeCtx, cancel := context.WithTimeout(ctx, timeout)
-		err := probe(probeCtx, check, target.Target)
+		err := probe(probeCtx, check, target, setupPath)
 		cancel()
 		if err != nil {
 			if failure := dependencyFailure(name, check, err); failure != nil {
@@ -58,15 +63,41 @@ func dependencyFailure(name string, check config.DependencyCheck, err error) err
 	return fmt.Errorf("required dependency healthcheck failed: %s", name)
 }
 
-func probe(ctx context.Context, check config.DependencyCheck, target string) error {
+func probe(ctx context.Context, check config.DependencyCheck, target config.DependencyTarget, setupPath string) error {
 	switch check.Kind {
 	case "tcp":
-		return probeTCP(ctx, target)
+		return probeTCP(ctx, target.Target)
 	case "filesystem":
-		return probeFilesystem(ctx, target, check.Access)
+		return probeFilesystem(ctx, target.Target, check.Access)
+	case "database":
+		return probeDatabase(ctx, check.Engine, target.Connection, setupPath)
 	default:
 		return errors.New("unsupported dependency kind")
 	}
+}
+
+func probeDatabase(ctx context.Context, engine, reference, setupPath string) error {
+	_, name, ok := strings.Cut(reference, ":")
+	if !ok {
+		return errors.New("invalid database connection reference")
+	}
+	connection, exists, err := setupstore.SecretGet(setupPath, name)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return errors.New("database connection secret is not configured")
+	}
+	driver := map[string]string{"postgres": "pgx", "mysql": "mysql"}[engine]
+	if driver == "" {
+		return errors.New("unsupported database engine")
+	}
+	database, err := sql.Open(driver, connection)
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	return database.PingContext(ctx)
 }
 
 func probeTCP(ctx context.Context, target string) error {
