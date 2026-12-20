@@ -1,0 +1,55 @@
+# Backlog
+
+This backlog captures ideas that require design and qualification before implementation.
+
+## Observability Collector managed by Deploy Agent
+
+Status: Proposed
+
+Related: [REQ-014](requirements.md), [ADR-0014](adr/0014-observability-and-opentelemetry.md), [OpenTelemetry Collector](https://github.com/open-telemetry/opentelemetry-collector)
+
+### Context
+
+Some applications already emit OpenTelemetry logs, metrics, and traces. They commonly use the standard `OTEL_EXPORTER_OTLP_ENDPOINT` environment variable, or an application-specific equivalent such as `OTEL_COLLECTOR_URL`. Deploy Agent could provide an OpenTelemetry Collector instance that receives application telemetry and exports it to the operator's observability suite. Deploy Agent lifecycle events could use the same telemetry path.
+
+### Responsibility boundary
+
+Deploy Agent would own:
+
+- Collector lifecycle, version pinning, readiness, restart policy, and shutdown.
+- Setup-scoped endpoint injection into the application environment.
+- Collector configuration references, credentials, and TLS material through the secret store.
+- Sanitized lifecycle and deployment events.
+- A non-blocking policy when telemetry export is unavailable.
+
+The Collector would own:
+
+- OTLP reception for logs, metrics, and traces.
+- Batching, retry, queueing, sampling, and export to the observability suite.
+- Signal-specific processing and exporter configuration.
+
+Applications would remain responsible for their own instrumentation and signal semantics. Deploy Agent must not parse application telemetry or require an OpenTelemetry SDK in every runtime provider.
+
+### Deployment models to evaluate
+
+1. External Collector: the setup points at an operator-managed endpoint. This has the smallest agent scope and is the preferred fallback.
+2. Host-shared Collector: one Collector serves multiple setups with routing and tenant isolation. This reduces resource use but requires ownership, routing, and upgrade coordination.
+3. Setup-dedicated Collector: each setup owns a Collector instance and endpoint. This improves isolation but increases CPU, memory, ports, and upgrade overhead.
+
+The first implementation should qualify the external endpoint model before managing a Collector process. A managed Collector should be added only when its operational benefits justify the additional process and configuration surface.
+
+### Open decisions
+
+- Whether the managed mode is host-shared or setup-dedicated.
+- Whether to distribute a native Collector binary, use a bundled runtime, or require an external installation.
+- Which Collector version and distribution policy are supported.
+- Whether the canonical injected variable is `OTEL_EXPORTER_OTLP_ENDPOINT`, with `OTEL_COLLECTOR_URL` as a compatibility alias.
+- How endpoint authentication, TLS, tenant routing, and secret rotation are configured.
+- Whether agent events use OTLP logs, traces, metrics, or a dedicated event schema.
+- Queue and retry bounds when the observability suite is unavailable.
+- Whether collector failure can ever block application activation. The default should be no.
+- How collector health and application health are reported independently.
+
+### Qualification
+
+Add Linux, Windows, and macOS tests for collector startup, readiness, restart, endpoint injection, shutdown, export failure, secret redaction, and resource limits. Verify that application deployment and rollback continue when telemetry export is unavailable, while local sanitized lifecycle records remain available.
