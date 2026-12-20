@@ -8,4 +8,4 @@ retain-releases = 3
 
 
 [dependencies.database]
-target = "127.0.0.1:5432"
+connection = "secret:DATABASE_URL"
