@@ -4,7 +4,7 @@ This backlog captures ideas that require design and qualification before impleme
 
 ## Observability Collector managed by Deploy Agent
 
-Status: Proposed
+Status: External endpoint implemented; managed Collector proposed
 
 Related: [REQ-014](requirements.md), [ADR-0014](adr/0014-observability-and-opentelemetry.md), [OpenTelemetry Collector](https://github.com/open-telemetry/opentelemetry-collector)
 
@@ -36,7 +36,10 @@ Applications would remain responsible for their own instrumentation and signal s
 2. Host-shared Collector: one Collector serves multiple setups with routing and tenant isolation. This reduces resource use but requires ownership, routing, and upgrade coordination.
 3. Setup-dedicated Collector: each setup owns a Collector instance and endpoint. This improves isolation but increases CPU, memory, ports, and upgrade overhead.
 
-The first implementation should qualify the external endpoint model before managing a Collector process. A managed Collector should be added only when its operational benefits justify the additional process and configuration surface.
+The external endpoint model is implemented for sanitized lifecycle logs through
+the optional setup-local `[observability].endpoint` setting. A managed Collector
+should be added only when its operational benefits justify the additional
+process and configuration surface.
 
 ### Open decisions
 
