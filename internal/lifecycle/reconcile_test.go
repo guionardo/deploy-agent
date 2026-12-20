@@ -41,6 +41,13 @@ func TestLifecycleHelper(t *testing.T) {
 	if os.Getenv("DEPLOY_AGENT_LIFECYCLE_HELPER") != "1" {
 		return
 	}
+	expected := os.Getenv("DEPLOY_AGENT_EXPECTED_DIR")
+	if expected != "" {
+		actual, err := os.Getwd()
+		if err != nil || actual != expected {
+			os.Exit(2)
+		}
+	}
 	for {
 		time.Sleep(time.Second)
 	}
