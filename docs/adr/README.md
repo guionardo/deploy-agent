@@ -30,3 +30,4 @@ Implementation must read relevant ADRs first. This foundation establishes one AD
 | [0015](0015-source-trust-and-execution-security.md) | Source trust and execution security | Accepted |
 | [0016](0016-apache-2-0-licensing.md) | Apache-2.0 licensing | Accepted |
 | [0017](0017-source-polling-and-artifact-acquisition.md) | Source polling and artifact acquisition | Proposed |
+| [0018](0018-release-source-providers.md) | Release source providers | Proposed |

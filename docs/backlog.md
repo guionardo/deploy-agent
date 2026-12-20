@@ -14,10 +14,12 @@ immutable release reference, download it into private staging, verify its
 digest, and leave the active release untouched when the source is unavailable
 or the artifact is invalid.
 
-The provider protocol, source type, polling schedule, credentials and
-signature policy remain open. The implementation must keep acquisition separate
-from preparation and activation, retain the offline local-artifact path, and
-avoid restarting an unchanged release.
+The provider protocol is defined in [ADR-0018](adr/0018-release-source-providers.md).
+GitHub Releases is the first provider to qualify, while GitLab, Gitea,
+Bitbucket, Azure DevOps and direct HTTP remain compatible provider targets. The
+implementation must keep discovery separate from acquisition, preparation and
+activation, retain the offline local-artifact path, and avoid restarting an
+unchanged release.
 
 ## Observability Collector managed by Deploy Agent
 
