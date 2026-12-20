@@ -129,6 +129,23 @@ func SecretUnset(setupPath, name string) error {
 	return nil
 }
 
+// SecretGet resolves a secret for process environment construction. It is not
+// exposed by the CLI and errors never contain the secret value.
+func SecretGet(setupPath, name string) (string, bool, error) {
+	if err := validateSecretName(name); err != nil {
+		return "", false, err
+	}
+	store, err := openSecretStore(setupPath)
+	if err != nil {
+		return "", false, fmt.Errorf("open secret store: %w", err)
+	}
+	value, exists, err := store.GetE(name)
+	if err != nil {
+		return "", false, fmt.Errorf("get secret: %w", err)
+	}
+	return value, exists, nil
+}
+
 func openSecretStore(setupPath string) (*gssecrets.Store, error) {
 	setup, err := config.LoadSetupConfig(setupPath)
 	if err != nil {
