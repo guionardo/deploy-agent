@@ -3,6 +3,7 @@ package release
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -65,6 +66,7 @@ func cleanup(setup config.Setup, releases, candidate string) error {
 		if err := os.RemoveAll(filepath.Join(releases, entry.name)); err != nil {
 			return fmt.Errorf("release retention: remove %q: %w", entry.name, err)
 		}
+		slog.Info("release removed", "digest", entry.name, "reason", "retention")
 	}
 	return nil
 }
