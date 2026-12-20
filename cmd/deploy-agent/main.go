@@ -106,11 +106,6 @@ func proxyCommand() *cobra.Command {
 		Short: "Serve the lifecycle-aware HTTP proxy",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			resolvedManifest, err := resolveReleaseManifest(manifestPath, releaseDir, cmd.Flags().Changed("manifest"))
-			if err != nil {
-				return err
-			}
-			manifestPath = resolvedManifest
 			manifest, err := config.LoadManifest(manifestPath)
 			if err != nil {
 				return err
@@ -158,6 +153,11 @@ func serveCommand() *cobra.Command {
 		Short: "Run the application with lifecycle-aware proxying",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			resolvedManifest, err := resolveReleaseManifest(manifestPath, releaseDir, cmd.Flags().Changed("manifest"))
+			if err != nil {
+				return err
+			}
+			manifestPath = resolvedManifest
 			manifest, err := config.LoadManifest(manifestPath)
 			if err != nil {
 				return err
