@@ -2,6 +2,23 @@
 
 This backlog captures ideas that require design and qualification before implementation.
 
+## Remote release source and polling
+
+Status: Proposed
+
+Related: [REQ-001](requirements.md), [ADR-0001](adr/0001-pull-based-deployment.md), [ADR-0017](adr/0017-source-polling-and-artifact-acquisition.md)
+
+The current agent verifies and prepares a locally supplied artifact. The next
+distribution increment is an outbound source provider that can poll for an
+immutable release reference, download it into private staging, verify its
+digest, and leave the active release untouched when the source is unavailable
+or the artifact is invalid.
+
+The provider protocol, source type, polling schedule, credentials and
+signature policy remain open. The implementation must keep acquisition separate
+from preparation and activation, retain the offline local-artifact path, and
+avoid restarting an unchanged release.
+
 ## Observability Collector managed by Deploy Agent
 
 Status: External endpoint implemented; managed Collector proposed
