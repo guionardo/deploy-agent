@@ -16,6 +16,7 @@ import (
 func TestPrepareExtractsVerifiedArchive(t *testing.T) {
 	dir := t.TempDir()
 	archive := []zipEntry{
+		{name: "deploy-agent.toml", data: "schema-version=1\n", mode: 0600},
 		{name: "app/main.py", data: "print('ok')", mode: 0600},
 		{name: "app/bin/run", data: "#!/bin/sh", mode: 0700},
 	}
