@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -42,5 +43,30 @@ func TestLifecycleHelper(t *testing.T) {
 	}
 	for {
 		time.Sleep(time.Second)
+	}
+}
+
+func TestMonitorStopsAfterRestartBudget(t *testing.T) {
+	dir := t.TempDir()
+	setupPath := filepath.Join(dir, "setup.toml")
+	manifestPath := filepath.Join(dir, "deploy-agent.toml")
+	require.NoError(t, os.WriteFile(setupPath, []byte("schema-version=1\n[setup]\nname='demo'\n"), 0600))
+	executable, err := filepath.Abs(os.Args[0])
+	require.NoError(t, err)
+	manifest := "schema-version=1\n[application]\nname='demo'\n[runtime]\nprovider='generic'\n[process.web]\ncommand=['" + executable + "', '-test.run=TestLifecycleExitHelper']\n"
+	require.NoError(t, os.WriteFile(manifestPath, []byte(manifest), 0600))
+
+	manager, err := New(setupPath)
+	require.NoError(t, err)
+	err = manager.Monitor(context.Background(), manifestPath, setupPath, []string{"DEPLOY_AGENT_EXIT_HELPER=1"}, "", RestartPolicy{MaxAttempts: 2})
+	require.ErrorContains(t, err, "restart policy exhausted")
+	events, err := os.ReadFile(manager.eventPath)
+	require.NoError(t, err)
+	require.Equal(t, 3, strings.Count(string(events), "process_crashed"))
+}
+
+func TestLifecycleExitHelper(t *testing.T) {
+	if os.Getenv("DEPLOY_AGENT_EXIT_HELPER") != "1" {
+		return
 	}
 }
