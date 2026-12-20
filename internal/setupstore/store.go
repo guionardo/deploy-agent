@@ -150,14 +150,18 @@ func openSecretStore(setupPath string) (*gssecrets.Store, error) {
 }
 
 func readTOML(path string, dst any) error {
-	f, err := os.Open(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0600)
 	if err != nil {
 		return fmt.Errorf("open environment store: %w", err)
 	}
 	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return fmt.Errorf("stat environment store: %w", err)
+	}
+	if info.Size() == 0 {
+		return nil
+	}
 	if err := toml.NewDecoder(f).DisallowUnknownFields().Decode(dst); err != nil {
 		return errors.New("invalid environment store")
 	}
