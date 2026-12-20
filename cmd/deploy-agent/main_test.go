@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guionardo/deploy-agent/internal/release"
 	"github.com/stretchr/testify/require"
 )
 
@@ -111,7 +112,7 @@ func TestSetupValuesAndSecrets(t *testing.T) {
 }
 
 func TestResolveReleaseManifest(t *testing.T) {
-	require.Equal(t, "deploy-agent.toml", mustResolveManifest(t, "deploy-agent.toml", "", "setup.toml", false))
+	require.Equal(t, "deploy-agent.toml", mustResolveManifest(t, "deploy-agent.toml", "", "setup.toml", false, false))
 	dir := t.TempDir()
 	setup := filepath.Join(dir, "setup.toml")
 	require.NoError(t, os.WriteFile(setup, []byte("schema-version=1\n[setup]\nname='demo'\n"), 0600))
@@ -120,14 +121,20 @@ func TestResolveReleaseManifest(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(releaseDir, "deploy-agent.toml"), []byte("schema-version=1\\n"), 0600))
 	expected, err := filepath.EvalSymlinks(filepath.Join(releaseDir, "deploy-agent.toml"))
 	require.NoError(t, err)
-	require.Equal(t, expected, mustResolveManifest(t, "deploy-agent.toml", releaseDir, setup, false))
-	_, err = resolveReleaseManifest("deploy-agent.toml", "release", setup, true)
+	require.Equal(t, expected, mustResolveManifest(t, "deploy-agent.toml", releaseDir, setup, false, false))
+	require.NoError(t, release.Activate(setup, releaseDir))
+	require.Equal(t, expected, mustResolveManifest(t, "deploy-agent.toml", "", setup, false, true))
+	_, err = resolveReleaseManifest("deploy-agent.toml", "release", setup, true, false)
 	require.ErrorContains(t, err, "mutually exclusive")
+	_, err = resolveReleaseManifest("deploy-agent.toml", "", setup, false, true)
+	require.NoError(t, err)
+	_, err = resolveReleaseManifest("deploy-agent.toml", "release", setup, false, true)
+	require.ErrorContains(t, err, "--active")
 }
 
-func mustResolveManifest(t *testing.T, manifestPath, releaseDir, setupPath string, changed bool) string {
+func mustResolveManifest(t *testing.T, manifestPath, releaseDir, setupPath string, changed, active bool) string {
 	t.Helper()
-	value, err := resolveReleaseManifest(manifestPath, releaseDir, setupPath, changed)
+	value, err := resolveReleaseManifest(manifestPath, releaseDir, setupPath, changed, active)
 	require.NoError(t, err)
 	return value
 }

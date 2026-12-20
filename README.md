@@ -26,7 +26,7 @@ deploy-agent serve --release .deploy-agent/<setup-name>/releases/<digest> --setu
 deploy-agent status
 ```
 
-The expected transition on a fresh setup is from `missing` to `staged`. `prepare` then extracts the verified archive without switching the active application. `serve --release` runs a prepared release through the existing readiness and proxy gates. After interruption, repeat the same reconcile command. The agent checks the stored bytes before resuming. See [staging recovery](docs/deployment-lifecycle.md#local-staging).
+The expected transition on a fresh setup is from `missing` to `staged`. `prepare` then extracts the verified archive without switching the active application. `serve --release` runs a prepared release through the existing readiness and proxy gates. After interruption, repeat the same reconcile command. The agent checks the stored bytes before resuming. A release that passes readiness is recorded as active, so it can later be served with `deploy-agent serve --active --setup setup.toml --port 9000`; readiness is checked again on startup. See [staging recovery](docs/deployment-lifecycle.md#local-staging).
 
 ## Serve the proxy
 

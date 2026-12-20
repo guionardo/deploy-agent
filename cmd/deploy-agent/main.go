@@ -145,6 +145,7 @@ func proxyCommand() *cobra.Command {
 }
 func serveCommand() *cobra.Command {
 	var manifestPath, releaseDir, setupPath, listenAddress, backendAddress string
+	var active bool
 	var port int
 	var baseEnv []string
 	command := &cobra.Command{
@@ -152,7 +153,7 @@ func serveCommand() *cobra.Command {
 		Short: "Run the application with lifecycle-aware proxying",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			resolvedManifest, err := resolveReleaseManifest(manifestPath, releaseDir, setupPath, cmd.Flags().Changed("manifest"))
+			resolvedManifest, err := resolveReleaseManifest(manifestPath, releaseDir, setupPath, cmd.Flags().Changed("manifest"), active)
 			if err != nil {
 				return err
 			}
@@ -192,6 +193,17 @@ func serveCommand() *cobra.Command {
 			go func() { serverErrors <- server.Serve(listener) }()
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
 			defer stop()
+			if err := manager.Reconcile(ctx, manifestPath, setupPath, baseEnv, backendAddress); err != nil {
+				_ = server.Shutdown(context.Background())
+				return err
+			}
+			if releaseDir != "" {
+				if err := release.Activate(setupPath, releaseDir); err != nil {
+					_ = manager.Stop(context.Background())
+					_ = server.Shutdown(context.Background())
+					return err
+				}
+			}
 			monitorErrors := make(chan error, 1)
 			go func() {
 				monitorErrors <- manager.Monitor(ctx, manifestPath, setupPath, baseEnv, backendAddress, lifecycle.RestartPolicy{
@@ -220,6 +232,7 @@ func serveCommand() *cobra.Command {
 	}
 	command.Flags().StringVar(&manifestPath, "manifest", "deploy-agent.toml", "application manifest file")
 	command.Flags().StringVar(&releaseDir, "release", "", "prepared release directory containing deploy-agent.toml")
+	command.Flags().BoolVar(&active, "active", false, "serve the last release activated by this setup")
 	command.Flags().StringVar(&setupPath, "setup", "setup.toml", "local setup file")
 	command.Flags().StringVar(&listenAddress, "listen", "127.0.0.1:8080", "proxy listen address")
 	command.Flags().StringVar(&backendAddress, "backend", "", "application readiness and backend URL")
@@ -227,7 +240,13 @@ func serveCommand() *cobra.Command {
 	command.Flags().StringArrayVar(&baseEnv, "env", nil, "explicit base environment entry NAME=VALUE (repeatable)")
 	return command
 }
-func resolveReleaseManifest(manifestPath, releaseDir, setupPath string, manifestChanged bool) (string, error) {
+func resolveReleaseManifest(manifestPath, releaseDir, setupPath string, manifestChanged, active bool) (string, error) {
+	if active {
+		if manifestChanged || releaseDir != "" {
+			return "", errors.New("serve: --active cannot be combined with --manifest or --release")
+		}
+		return release.ActiveManifest(setupPath)
+	}
 	if releaseDir == "" {
 		return manifestPath, nil
 	}
