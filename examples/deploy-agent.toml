@@ -13,3 +13,7 @@ command = ["demo-server"]
 max-attempts = 2
 backoff-ms = 50
 max-backoff-ms = 500
+
+[process.web.restart]
+max-attempts = 2
+backoff-ms = 100
