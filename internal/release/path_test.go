@@ -20,7 +20,9 @@ func TestPreparedManifestValidatesSetupOwnership(t *testing.T) {
 
 	got, err := PreparedManifest(setup, releaseDir)
 	require.NoError(t, err)
-	require.Equal(t, manifest, got)
+	expected, err := filepath.EvalSymlinks(manifest)
+	require.NoError(t, err)
+	require.Equal(t, expected, got)
 }
 
 func TestPreparedManifestRejectsOutsideAndIncompletePaths(t *testing.T) {
