@@ -2,11 +2,10 @@
 
 ## Validation scope
 
-`deploy-agent validate` supports the following initial subset. Both documents require integer `schema-version = 1`. Unknown fields and unsupported versions fail validation. Runtime lifecycle and process supervision remain planned.
+`deploy-agent validate` supports the following configuration subset. Both documents require integer `schema-version = 1`. Unknown fields and unsupported versions fail validation. Runtime lifecycle and process supervision remain planned.
 
 - [Application manifest](../examples/deploy-agent.toml) requires nonblank `application.name`, `runtime.provider` and a string array `process.web.command` starting with an executable name. Optional fields are `runtime.version` (string) and `process.web.health.path` (absolute path without query or fragment). Provider availability and executable existence are checked only in future deployment phases.
-- [Local setup](../examples/setup.toml) requires a nonblank `setup.name`. Optional `update.retain-releases` counts previous releases and must be at least one when supplied. Validation performs no cleanup.
-- Optional `[secrets]` selects `file` (default) or `os`; the latter uses the host credential store with its configured service and account.
+- [Local setup](../examples/setup.toml) requires a nonblank `setup.name`. Optional `update.retain-releases` counts previous releases and must be at least one when supplied. Optional `[secrets]` selects `file` (default) or `os`; the latter uses the host credential store with its configured service and account. Validation performs no cleanup.
 
 Schema versions describe format compatibility. Each file can change independently without a schema bump. Tracking applied revisions belongs to reconciliation. Parser diagnostics omit input excerpts to avoid disclosing values.
 
@@ -45,7 +44,11 @@ It never falls back silently to a file.
 
 Release retention is also setup-local. For example, `[update].retain-releases = 3` keeps the active release plus up to three previous releases as rollback backups. Cleanup must preserve active, candidate, and recovery-referenced releases, and retention does not include persistent application data.
 
-A minimal deployment manifest may look like:
+A complete configuration example keeps portable deployment intent in
+`deploy-agent.toml`, setup-local policy in `setup.toml`, and dotenv values in
+a separate file:
+
+`deploy-agent.toml`:
 
 ```toml
 schema-version = 1
@@ -59,6 +62,7 @@ version = "3.13"
 
 [process.web]
 command = ["uv", "run", "gunicorn", "app.wsgi"]
+dotenv = ["app.env"]
 
 [process.web.health]
 path = "/health"
@@ -67,35 +71,51 @@ path = "/health"
 max-attempts = 2
 backoff-ms = 50
 max-backoff-ms = 500
+
+[process.web.environment]
+PUBLIC_URL = "env:PUBLIC_URL"
+API_TOKEN = "secret:API_TOKEN"
+PORT = "dotenv:PORT"
+HOST = "inherit:HOST"
 ```
 
-The optional proxy retry block applies only to safe requests. Defaults are two
-total attempts, a 50 ms initial backoff and a 500 ms maximum backoff. The
-maximum is bounded to 10 attempts and 60 seconds; non-idempotent requests are
-never retried automatically.
-
-A setup may select the host credential store independently:
+`setup.toml`:
 
 ```toml
+schema-version = 1
+
+[setup]
+name = "my-app"
+
 [secrets]
-provider = "os"
-service = "deploy-agent"
-account = "my-app"
+provider = "file"
 ```
+
+`app.env`:
+
+```dotenv
+PORT=8080
+```
+
+The resolver only returns names declared in `process.web.environment`. It does
+not copy the host environment wholesale, and it never places secret values in
+configuration files or diagnostics.
+
+The supervisor passes an explicit allowlist of base variables to the process
+environment builder. Resolved values replace matching names and newly declared
+names are appended in stable order. Ambient agent variables are never copied
+implicitly.
 
 The agent reads `deploy-agent.toml` for deployment behavior, while the selected runtime provider may read `pyproject.toml`, `composer.json`, `package.json`, or another native project file for runtime-specific metadata. These files must not silently override the universal deployment contract; precedence and conflicts must be validated explicitly.
 
 Environment resolution is explicit and ordered: validated setup values, secret references resolved by the secret store, declared dotenv files, then narrowly scoped inherited values. The implementation must define precedence, redaction, encoding, and whether a value is allowed in logs before accepting a manifest.
 
-The implemented manifest references use `[process.web.environment]` entries
-with `env:NAME`, `secret:NAME`, or `inherit:NAME` values. Only declared names
-are resolved. `inherit:NAME` is the explicit opt-in for a value supplied by the
-supervisor; the agent does not copy the host environment wholesale.
+The implemented manifest references use `[process.web.environment]` entries with `env:NAME`, `secret:NAME`, `dotenv:NAME`, or `inherit:NAME` values. Only declared names are resolved. `inherit:NAME` is the explicit opt-in for a value supplied by the supervisor; the agent does not copy the host environment wholesale.
+
+Declare dotenv files with `process.web.dotenv = ["app.env"]`. Files are resolved relative to the manifest, accept simple `NAME=VALUE` entries (including `export NAME=VALUE`), and do not perform shell expansion.
+
+The encrypted vault uses `gs-secrets v0.6.0` through its Go library. Secret values are never accepted as command-line arguments, and `secret list` returns names only.
 
 Setup-scoped values are managed through the CLI rather than by editing vault files directly. For example, `deploy-agent env list`, `deploy-agent env set NAME VALUE`, and `deploy-agent env unset NAME` manage non-secret environment values. Secret commands such as `deploy-agent secret set NAME` and `deploy-agent secret unset NAME` operate on the encrypted vault; secret input should come from a prompt or standard input, and secret contents must never be printed. Listing secret names or revision metadata may be allowed, but listing secret values is not.
-
-The encrypted vault uses `gs-secrets v0.6.0` through its Go library. Secret
-values are never accepted as command-line arguments, and `secret list` returns
-names only.
 
 Configuration and secret revisions are independent of application release revisions. Rotation must not require a new application release. Configuration changes must be reconciled atomically from the observer's perspective, with the old process retained until the new process passes its lifecycle gates.
