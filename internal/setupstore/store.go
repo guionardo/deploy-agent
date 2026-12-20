@@ -28,7 +28,7 @@ func Paths(setupPath string) (envFile, secretFile string, err error) {
 	if runtime.GOOS == "windows" {
 		base := filepath.Dir(abs)
 		return filepath.Join(base, ".deploy-agent-"+setup.Name+"-env.toml"),
-			filepath.Join(base, ".deploy-agent-"+setup.Name+"-secrets.store"), nil
+			filepath.Join(base, ".deploy-agent-"+setup.Name+"-secrets", "secrets.store"), nil
 	}
 	dir := filepath.Join(filepath.Dir(abs), ".deploy-agent", setup.Name)
 	mode := os.FileMode(0700)
