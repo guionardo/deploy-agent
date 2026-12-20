@@ -72,7 +72,6 @@ func TestPrepareAppliesReleaseRetention(t *testing.T) {
 	require.NoDirExists(t, filepath.Join(releases, "old"))
 }
 
-
 func TestPrepareRejectsUnsafeActivePointerDuringRetention(t *testing.T) {
 	dir := t.TempDir()
 	setup, _ := writePreparedFixture(t, dir, []zipEntry{{name: "deploy-agent.toml", data: "schema-version=1\n", mode: 0600}})
