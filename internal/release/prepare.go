@@ -133,7 +133,7 @@ func extractArchive(destination string, entries []*zip.File) error {
 }
 
 func safeArchiveName(name string) (string, error) {
-	if name == "" || strings.ContainsRune(name, '\') || path.IsAbs(name) {
+	if name == "" || strings.ContainsRune(name, '\\') || path.IsAbs(name) {
 		return "", fmt.Errorf("archive contains unsafe path %q", name)
 	}
 	clean := path.Clean(name)
