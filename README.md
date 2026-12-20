@@ -58,3 +58,12 @@ are explicit and never fall back silently.
 Read the [project vision](docs/vision.md), [requirements](docs/requirements.md), and [architecture](docs/architecture.md) first. Contributors should read [AGENTS.md](AGENTS.md) and the relevant [ADRs](docs/adr/README.md) before implementation work.
 
 The foundation also includes the [domain model](docs/domain-model.md), [deployment lifecycle](docs/deployment-lifecycle.md), [configuration](docs/configuration.md), [threat model](docs/threat-model.md), [qualification strategy](docs/qualification.md), [roadmap](docs/roadmap.md), and [existing-solutions research](docs/research/existing-solutions.md).
+
+
+## Run with lifecycle reconciliation
+
+Use `serve` to start the application through the reconciler and proxy. The backend URL is also used as the readiness URL in this initial integration:
+
+```sh
+deploy-agent serve --manifest deploy-agent.toml --setup setup.toml --listen 127.0.0.1:8080 --backend http://127.0.0.1:9000
+```
