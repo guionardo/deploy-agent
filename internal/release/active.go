@@ -20,7 +20,7 @@ func Activate(setupPath, releaseDir string) error {
 		return err
 	}
 	digest := filepath.Base(filepath.Dir(manifest))
-	if digest == "" || digest == "." || digest == ".." || strings.ContainsAny(digest, string(filepath.Separator)+"/\") {
+	if digest == "" || digest == "." || digest == ".." || strings.ContainsAny(digest, string(filepath.Separator)+"/\\") {
 		return errors.New("release: invalid prepared release name")
 	}
 	root, err := setupRoot(setupPath, setup.Name)
@@ -36,8 +36,7 @@ func Activate(setupPath, releaseDir string) error {
 	}
 	name := tmp.Name()
 	defer os.Remove(name)
-	if _, err := tmp.WriteString(digest + "
-"); err != nil {
+	if _, err := tmp.WriteString(digest + "\n"); err != nil {
 		_ = tmp.Close()
 		return fmt.Errorf("release: write active pointer: %w", err)
 	}
