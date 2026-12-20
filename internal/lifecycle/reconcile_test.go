@@ -25,7 +25,10 @@ func TestReconcileStartsAndStopsProcess(t *testing.T) {
 	require.NoError(t, err)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	require.NoError(t, manager.Reconcile(ctx, manifestPath, setupPath, []string{"DEPLOY_AGENT_LIFECYCLE_HELPER=1"}, ""))
+	require.NoError(t, manager.Reconcile(ctx, manifestPath, setupPath, []string{
+		"DEPLOY_AGENT_LIFECYCLE_HELPER=1",
+		"DEPLOY_AGENT_EXPECTED_DIR=" + dir,
+	}, ""))
 	require.Equal(t, StateActive, manager.state.State)
 	require.NoError(t, manager.Stop(ctx))
 	require.Equal(t, StateIdle, manager.state.State)
@@ -40,6 +43,13 @@ func TestReconcileStartsAndStopsProcess(t *testing.T) {
 func TestLifecycleHelper(t *testing.T) {
 	if os.Getenv("DEPLOY_AGENT_LIFECYCLE_HELPER") != "1" {
 		return
+	}
+	expected := os.Getenv("DEPLOY_AGENT_EXPECTED_DIR")
+	if expected != "" {
+		actual, err := os.Getwd()
+		if err != nil || actual != expected {
+			os.Exit(2)
+		}
 	}
 	for {
 		time.Sleep(time.Second)
