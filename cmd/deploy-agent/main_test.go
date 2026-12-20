@@ -111,15 +111,21 @@ func TestSetupValuesAndSecrets(t *testing.T) {
 }
 
 func TestResolveReleaseManifest(t *testing.T) {
-	require.Equal(t, "deploy-agent.toml", mustResolveManifest(t, "deploy-agent.toml", "", false))
-	require.Equal(t, filepath.Join("release", "deploy-agent.toml"), mustResolveManifest(t, "deploy-agent.toml", "release", false))
-	_, err := resolveReleaseManifest("deploy-agent.toml", "release", true)
+	require.Equal(t, "deploy-agent.toml", mustResolveManifest(t, "deploy-agent.toml", "", "setup.toml", false))
+	dir := t.TempDir()
+	setup := filepath.Join(dir, "setup.toml")
+	releaseDir := filepath.Join(dir, ".deploy-agent", "releases", "digest")
+	require.NoError(t, os.MkdirAll(releaseDir, 0700))
+	require.NoError(t, os.WriteFile(filepath.Join(releaseDir, "deploy-agent.toml"), []byte("schema-version=1
+"), 0600))
+	require.Equal(t, filepath.Join(releaseDir, "deploy-agent.toml"), mustResolveManifest(t, "deploy-agent.toml", releaseDir, setup, false))
+	_, err := resolveReleaseManifest("deploy-agent.toml", "release", setup, true)
 	require.ErrorContains(t, err, "mutually exclusive")
 }
 
-func mustResolveManifest(t *testing.T, manifestPath, releaseDir string, changed bool) string {
+func mustResolveManifest(t *testing.T, manifestPath, releaseDir, setupPath string, changed bool) string {
 	t.Helper()
-	value, err := resolveReleaseManifest(manifestPath, releaseDir, changed)
+	value, err := resolveReleaseManifest(manifestPath, releaseDir, setupPath, changed)
 	require.NoError(t, err)
 	return value
 }
