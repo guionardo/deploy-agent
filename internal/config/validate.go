@@ -50,7 +50,7 @@ type Manifest struct {
 	Restart      ProcessRestart
 	Environment  map[string]string
 	Dotenv       []string
-	Dependencies  map[string]DependencyCheck
+	Dependencies map[string]DependencyCheck
 }
 
 // ProxyRetry contains bounded retry settings for safe proxy requests.
