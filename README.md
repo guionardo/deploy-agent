@@ -29,9 +29,9 @@ deploy-agent status
 
 The expected transition on a fresh setup is from `missing` to `staged`. `prepare` then extracts the verified archive without switching the active application. `serve --release` runs a prepared release through the existing readiness and proxy gates. After interruption, repeat the same reconcile command. The agent checks the stored bytes before resuming. A release that passes readiness is recorded as active, so it can later be served with `deploy-agent serve --active --setup setup.toml --port 9000`; readiness is checked again on startup. See [staging recovery](docs/deployment-lifecycle.md#local-staging).
 
-## Serve the proxy
+## Run the supervised application and proxy
 
-The lifecycle-aware proxy can be run independently while application supervision is being integrated:
+The lifecycle-aware proxy can be run independently:
 
 ```sh
 deploy-agent proxy --manifest deploy-agent.toml --listen 127.0.0.1:8080 --backend http://127.0.0.1:9000
@@ -45,7 +45,12 @@ The proxy and the backend derived from `--port` bind to `127.0.0.1` by default. 
 deploy-agent serve --manifest deploy-agent.toml --setup setup.toml --port 9000
 ```
 
-It loads the bounded retry policy from the manifest, returns a safe `503` maintenance response when unavailable, and drains accepted requests on interruption.
+It loads the bounded retry policy from the manifest, supervises the application
+process, checks readiness before switching traffic, returns a safe `503`
+maintenance response when unavailable, and drains accepted requests on
+interruption. Lifecycle transitions are written to the setup-scoped JSONL log;
+an optional `[observability].endpoint` publishes the same sanitized events over
+OTLP/HTTP without making deployment dependent on the collector.
 
 ## Manage setup values
 
