@@ -20,7 +20,7 @@ func TestCheckDependenciesFilesystem(t *testing.T) {
 		"data": {Target: target},
 	}}
 
-	require.NoError(t, CheckDependencies(context.Background(), manifest, setup))
+	require.NoError(t, CheckDependencies(context.Background(), manifest, setup, ""))
 	entries, err := os.ReadDir(target)
 	require.NoError(t, err)
 	require.Empty(t, entries)
