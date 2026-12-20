@@ -25,11 +25,13 @@ func Paths(setupPath string) (envFile, secretFile string, err error) {
 	if err != nil {
 		return "", "", fmt.Errorf("setup path: %w", err)
 	}
+	if runtime.GOOS == "windows" {
+		base := filepath.Dir(abs)
+		return filepath.Join(base, ".deploy-agent-"+setup.Name+"-env.toml"),
+			filepath.Join(base, ".deploy-agent-"+setup.Name+"-secrets.store"), nil
+	}
 	dir := filepath.Join(filepath.Dir(abs), ".deploy-agent", setup.Name)
 	mode := os.FileMode(0700)
-	if runtime.GOOS == "windows" {
-		mode = 0777
-	}
 	if err := os.MkdirAll(dir, mode); err != nil {
 		return "", "", fmt.Errorf("setup store directory: %w", err)
 	}
