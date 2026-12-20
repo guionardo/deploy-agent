@@ -21,10 +21,11 @@ In a dedicated setup directory, add a trusted [SHA-256 pin](docs/configuration.m
 ```sh
 deploy-agent status
 deploy-agent reconcile --artifact release.zip
+deploy-agent prepare
 deploy-agent status
 ```
 
-The expected transition on a fresh setup is from `missing` to `staged`. After interruption, repeat the same reconcile command. The agent checks the stored bytes before resuming. See [staging recovery](docs/deployment-lifecycle.md#local-staging).
+The expected transition on a fresh setup is from `missing` to `staged`. `prepare` then extracts the verified archive without switching the active application. After interruption, repeat the same reconcile command. The agent checks the stored bytes before resuming. See [staging recovery](docs/deployment-lifecycle.md#local-staging).
 
 ## Serve the proxy
 
