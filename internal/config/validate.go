@@ -32,8 +32,9 @@ type manifest struct {
 				MaxAttempts int `toml:"max-attempts"`
 				BackoffMS   int `toml:"backoff-ms"`
 			}
-			Environment map[string]string
-			Dotenv      []string
+			Environment  map[string]string
+			Dotenv       []string
+			Dependencies map[string]DependencyCheck
 		}
 	}
 }
@@ -47,8 +48,9 @@ type Manifest struct {
 	HealthPath  string
 	ProxyRetry  ProxyRetry
 	Restart     ProcessRestart
-	Environment map[string]string
-	Dotenv      []string
+	Environment  map[string]string
+	Dotenv       []string
+	Dependencies map[string]DependencyCheck
 }
 
 // ProxyRetry contains bounded retry settings for safe proxy requests.
@@ -87,6 +89,7 @@ type installation struct {
 	Update struct {
 		Retain *int `toml:"retain-releases"`
 	}
+	Dependencies map[string]DependencyTarget
 }
 
 // Setup contains the local identity and release pin used by setup-scoped
@@ -96,6 +99,7 @@ type Setup struct {
 	SourceSHA256   string
 	RetainReleases int
 	SecretStore    SecretStore
+	Dependencies   map[string]DependencyTarget
 }
 
 // SecretStore selects the setup's encrypted secret-key provider.
@@ -107,11 +111,21 @@ type SecretStore struct {
 
 // Validate checks the two v1 documents without loading a runtime or resolving secrets.
 func Validate(manifestPath, setupPath string) error {
-	if _, err := LoadManifest(manifestPath); err != nil {
+	manifest, err := LoadManifest(manifestPath)
+	if err != nil {
 		return err
 	}
-	_, err := LoadSetup(setupPath)
-	return err
+	setup, err := LoadSetupConfig(setupPath)
+	if err != nil {
+		return err
+	}
+	for name := range manifest.Dependencies {
+		target, ok := setup.Dependencies[name]
+		if !ok || strings.TrimSpace(target.Target) == "" {
+			return fmt.Errorf("setup: dependency %q requires a target", name)
+		}
+	}
+	return nil
 }
 
 // LoadManifest validates and loads the runtime-agnostic manifest declarations.
@@ -178,14 +192,19 @@ func LoadManifest(manifestPath string) (Manifest, error) {
 	if web.Environment == nil {
 		web.Environment = map[string]string{}
 	}
+	dependencies, err := validateDependencyChecks(web.Dependencies)
+	if err != nil {
+		return Manifest{}, err
+	}
 	manifest := Manifest{
 		Command:     append([]string{}, web.Command...),
 		Provider:    app.Runtime.Provider,
 		Version:     app.Runtime.Version,
 		ProxyRetry:  retry,
 		Restart:     restart,
-		Environment: web.Environment,
-		Dotenv:      append([]string{}, web.Dotenv...),
+		Environment:  web.Environment,
+		Dotenv:       append([]string{}, web.Dotenv...),
+		Dependencies: dependencies,
 	}
 	if web.Health != nil {
 		manifest.HealthPath = web.Health.Path
@@ -316,6 +335,13 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	}
 	if local.Update.Retain != nil {
 		setup.RetainReleases = *local.Update.Retain
+	}
+	setup.Dependencies = make(map[string]DependencyTarget, len(local.Dependencies))
+	for name, target := range local.Dependencies {
+		if !validEnvironmentName(name) || strings.TrimSpace(target.Target) == "" {
+			return Setup{}, errors.New("setup: dependencies contains an invalid name or empty target")
+		}
+		setup.Dependencies[name] = target
 	}
 	if local.Source == nil {
 		return setup, nil
