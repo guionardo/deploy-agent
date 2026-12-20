@@ -17,6 +17,7 @@ type manifest struct {
 	SchemaVersion int `toml:"schema-version"`
 	Application   struct{ Name string }
 	Runtime       struct{ Provider, Version string }
+	Dependencies  map[string]DependencyCheck
 	Process       struct {
 		Web struct {
 			Command []string
@@ -41,14 +42,15 @@ type manifest struct {
 // Manifest contains the validated deployment declarations consumed by the
 // runtime provider.
 type Manifest struct {
-	Command     []string
-	Provider    string
-	Version     string
-	HealthPath  string
-	ProxyRetry  ProxyRetry
-	Restart     ProcessRestart
-	Environment map[string]string
-	Dotenv      []string
+	Command      []string
+	Provider     string
+	Version      string
+	HealthPath   string
+	ProxyRetry   ProxyRetry
+	Restart      ProcessRestart
+	Environment  map[string]string
+	Dotenv       []string
+	Dependencies map[string]DependencyCheck
 }
 
 // ProxyRetry contains bounded retry settings for safe proxy requests.
@@ -64,6 +66,17 @@ type ProcessRestart struct {
 	BackoffMS   int
 }
 
+type DependencyCheck struct {
+	Kind      string
+	Policy    string
+	TimeoutMS int `toml:"timeout-ms"`
+	Access    []string
+}
+
+type DependencyTarget struct {
+	Target string
+}
+
 type installation struct {
 	Source        *struct{ SHA256 string }
 	SchemaVersion int `toml:"schema-version"`
@@ -76,6 +89,7 @@ type installation struct {
 	Update struct {
 		Retain *int `toml:"retain-releases"`
 	}
+	Dependencies map[string]DependencyTarget
 }
 
 // Setup contains the local identity and release pin used by setup-scoped
@@ -85,6 +99,7 @@ type Setup struct {
 	SourceSHA256   string
 	RetainReleases int
 	SecretStore    SecretStore
+	Dependencies   map[string]DependencyTarget
 }
 
 // SecretStore selects the setup's encrypted secret-key provider.
@@ -96,11 +111,21 @@ type SecretStore struct {
 
 // Validate checks the two v1 documents without loading a runtime or resolving secrets.
 func Validate(manifestPath, setupPath string) error {
-	if _, err := LoadManifest(manifestPath); err != nil {
+	manifest, err := LoadManifest(manifestPath)
+	if err != nil {
 		return err
 	}
-	_, err := LoadSetup(setupPath)
-	return err
+	setup, err := LoadSetupConfig(setupPath)
+	if err != nil {
+		return err
+	}
+	for name := range manifest.Dependencies {
+		target, ok := setup.Dependencies[name]
+		if !ok || strings.TrimSpace(target.Target) == "" {
+			return fmt.Errorf("setup: dependency %q requires a target", name)
+		}
+	}
+	return nil
 }
 
 // LoadManifest validates and loads the runtime-agnostic manifest declarations.
@@ -167,19 +192,70 @@ func LoadManifest(manifestPath string) (Manifest, error) {
 	if web.Environment == nil {
 		web.Environment = map[string]string{}
 	}
+	dependencies, err := validateDependencyChecks(app.Dependencies)
+	if err != nil {
+		return Manifest{}, err
+	}
 	manifest := Manifest{
-		Command:     append([]string{}, web.Command...),
-		Provider:    app.Runtime.Provider,
-		Version:     app.Runtime.Version,
-		ProxyRetry:  retry,
-		Restart:     restart,
-		Environment: web.Environment,
-		Dotenv:      append([]string{}, web.Dotenv...),
+		Command:      append([]string{}, web.Command...),
+		Provider:     app.Runtime.Provider,
+		Version:      app.Runtime.Version,
+		ProxyRetry:   retry,
+		Restart:      restart,
+		Environment:  web.Environment,
+		Dotenv:       append([]string{}, web.Dotenv...),
+		Dependencies: dependencies,
 	}
 	if web.Health != nil {
 		manifest.HealthPath = web.Health.Path
 	}
 	return manifest, nil
+}
+
+func validateDependencyChecks(values map[string]DependencyCheck) (map[string]DependencyCheck, error) {
+	if values == nil {
+		return map[string]DependencyCheck{}, nil
+	}
+	result := make(map[string]DependencyCheck, len(values))
+	for name, check := range values {
+		if !validEnvironmentName(name) {
+			return nil, errors.New("manifest: dependencies contains an invalid name")
+		}
+		if check.Kind != "tcp" && check.Kind != "filesystem" {
+			return nil, fmt.Errorf("manifest: dependency %q kind must be tcp or filesystem", name)
+		}
+		if check.Policy == "" {
+			check.Policy = "required"
+		}
+		if check.Policy != "required" && check.Policy != "advisory" {
+			return nil, fmt.Errorf("manifest: dependency %q policy must be required or advisory", name)
+		}
+		if check.TimeoutMS == 0 {
+			check.TimeoutMS = 1000
+		}
+		if check.TimeoutMS < 1 || check.TimeoutMS > 60000 {
+			return nil, fmt.Errorf("manifest: dependency %q timeout-ms must be between 1 and 60000", name)
+		}
+		if check.Kind == "filesystem" {
+			if len(check.Access) == 0 {
+				check.Access = []string{"exists"}
+			}
+			seen := make(map[string]bool, len(check.Access))
+			for _, access := range check.Access {
+				if access != "exists" && access != "read" && access != "write" {
+					return nil, fmt.Errorf("manifest: dependency %q filesystem access must be exists, read, or write", name)
+				}
+				if seen[access] {
+					return nil, fmt.Errorf("manifest: dependency %q filesystem access is duplicated", name)
+				}
+				seen[access] = true
+			}
+		} else if len(check.Access) != 0 {
+			return nil, fmt.Errorf("manifest: dependency %q tcp does not support access", name)
+		}
+		result[name] = check
+	}
+	return result, nil
 }
 
 func validateEnvironmentReference(name, reference string) error {
@@ -259,6 +335,13 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	}
 	if local.Update.Retain != nil {
 		setup.RetainReleases = *local.Update.Retain
+	}
+	setup.Dependencies = make(map[string]DependencyTarget, len(local.Dependencies))
+	for name, target := range local.Dependencies {
+		if !validEnvironmentName(name) || strings.TrimSpace(target.Target) == "" {
+			return Setup{}, errors.New("setup: dependencies contains an invalid name or empty target")
+		}
+		setup.Dependencies[name] = target
 	}
 	if local.Source == nil {
 		return setup, nil
