@@ -51,7 +51,7 @@ func rootCommand() *cobra.Command {
 	root.AddCommand(validate)
 	root.AddCommand(environmentCommand(), secretCommand())
 	root.AddCommand(proxyCommand())
-	root.AddCommand(serveCommand())
+	root.AddCommand(serveCommand(), prepareCommand())
 	for _, name := range []string{"status", "reconcile"} {
 		var local, artifact string
 		cmd := &cobra.Command{
@@ -77,6 +77,25 @@ func rootCommand() *cobra.Command {
 		root.AddCommand(cmd)
 	}
 	return root
+}
+
+func prepareCommand() *cobra.Command {
+	var setup string
+	command := &cobra.Command{
+		Use:   "prepare",
+		Short: "Extract a verified staged artifact without activating it",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			destination, err := release.Prepare(setup)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "prepared %s\n", destination)
+			return nil
+		},
+	}
+	command.Flags().StringVar(&setup, "setup", "setup.toml", "local setup file")
+	return command
 }
 
 func proxyCommand() *cobra.Command {
