@@ -79,7 +79,6 @@ func rootCommand() *cobra.Command {
 	return root
 }
 
-
 func prepareCommand() *cobra.Command {
 	var setup string
 	command := &cobra.Command{
