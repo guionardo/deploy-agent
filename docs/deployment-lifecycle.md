@@ -61,7 +61,7 @@ The proxy may retry a transient backend failure with bounded exponential backoff
 
 ### Lifecycle events
 
-The agent writes a structured local log entry for every state transition. It also records significant events within a state, including discovery of a new authorized digest, changes to environment or secret revisions, update attempts, process starts, stops, crashes and restarts, rollback and recovery. Distinguish requests from successful or failed outcomes. Repeated polls of an unchanged digest must not announce another release.
+The agent writes a structured local log entry for every state transition. Each entry includes the setup ID, an opaque operation ID, previous and next states, revision when applicable, and outcome; the legacy `state` field mirrors the next state. It also records significant events within a state, including discovery of a new authorized digest, changes to environment or secret revisions, update attempts, process starts, stops, crashes and restarts, rollback and recovery. Distinguish requests from successful or failed outcomes. Repeated polls of an unchanged digest must not announce another release.
 
 The observability component can publish the same sanitized events as described in [ADR-0014](adr/0014-observability-and-opentelemetry.md). Local logging remains available when export is disabled or unavailable.
 
