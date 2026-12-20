@@ -37,7 +37,7 @@ func TestCheckDependenciesRequiredMissingTarget(t *testing.T) {
 	manifest := config.Manifest{Dependencies: map[string]config.DependencyCheck{
 		"database": {Kind: "tcp", Policy: "required"},
 	}}
-	err := CheckDependencies(context.Background(), manifest, config.Setup{})
+	err := CheckDependencies(context.Background(), manifest, config.Setup{}, "")
 	require.EqualError(t, err, "required dependency healthcheck failed: database")
 }
 
