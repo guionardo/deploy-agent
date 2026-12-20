@@ -53,3 +53,19 @@ The first implementation should qualify the external endpoint model before manag
 ### Qualification
 
 Add Linux, Windows, and macOS tests for collector startup, readiness, restart, endpoint injection, shutdown, export failure, secret redaction, and resource limits. Verify that application deployment and rollback continue when telemetry export is unavailable, while local sanitized lifecycle records remain available.
+
+
+## Optional `uv` installation
+
+Status: Proposed
+
+The Python/`uv` provider currently requires `uv` to be installed by the operator and validates its availability before starting. A future workflow improvement may offer opt-in installation or provisioning.
+
+### Open decisions
+
+- Whether installation is agent-managed, setup-managed, or delegated to the operator.
+- How to pin and verify the `uv` version and distribution integrity.
+- Which installation strategy is supported on Linux, Windows, and macOS.
+- Whether network access, proxy configuration, and offline installation are supported.
+- How upgrades, rollback, permissions, and uninstall behavior are handled.
+- Whether failure blocks deployment or leaves the existing release active.

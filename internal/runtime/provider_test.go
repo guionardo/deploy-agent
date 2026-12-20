@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"os"
 	"testing"
 
 	"github.com/guionardo/deploy-agent/internal/config"
@@ -23,4 +24,9 @@ func TestCommandSupportsProviders(t *testing.T) {
 func TestCommandRejectsUnsupportedProvider(t *testing.T) {
 	_, err := Command(config.Manifest{Provider: "ruby", Command: []string{"ruby"}})
 	require.ErrorContains(t, err, "unsupported provider")
+}
+
+func TestValidateExecutable(t *testing.T) {
+	require.NoError(t, Validate([]string{os.Args[0]}))
+	require.ErrorContains(t, Validate([]string{"deploy-agent-executable-that-does-not-exist"}), "unavailable")
 }

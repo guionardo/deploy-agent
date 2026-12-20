@@ -121,6 +121,9 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 	if err != nil {
 		return err
 	}
+	if err := runtimeprovider.Validate(command); err != nil {
+		return err
+	}
 	revision := revision(manifest.Command, env)
 
 	m.mu.Lock()
