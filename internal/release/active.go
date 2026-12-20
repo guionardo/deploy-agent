@@ -3,6 +3,7 @@ package release
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,6 +56,7 @@ func Activate(setupPath, releaseDir string) error {
 	if err := os.Rename(name, filepath.Join(root, "active")); err != nil {
 		return fmt.Errorf("release: persist active pointer: %w", err)
 	}
+	slog.Info("release activated", "digest", digest)
 	return nil
 }
 
