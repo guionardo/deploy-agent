@@ -48,3 +48,14 @@ max-attempts = 11
 	_, err := LoadManifest(path)
 	require.ErrorContains(t, err, "max-attempts")
 }
+
+func TestLoadManifestRestartPolicy(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "deploy-agent.toml")
+	manifest := "schema-version = 1\n[application]\nname = \"demo\"\n[runtime]\nprovider = \"generic\"\n[process.web]\ncommand = [\"demo\"]\n[process.web.restart]\nmax-attempts = 4\nbackoff-ms = 250\n"
+	require.NoError(t, os.WriteFile(path, []byte(manifest), 0600))
+
+	loaded, err := LoadManifest(path)
+	require.NoError(t, err)
+	require.Equal(t, ProcessRestart{MaxAttempts: 4, BackoffMS: 250}, loaded.Restart)
+}
