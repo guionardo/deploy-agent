@@ -60,7 +60,6 @@ func TestLoadManifestRestartPolicy(t *testing.T) {
 	require.Equal(t, ProcessRestart{MaxAttempts: 4, BackoffMS: 250}, loaded.Restart)
 }
 
-
 func TestLoadManifestDependencyChecks(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "deploy-agent.toml")
