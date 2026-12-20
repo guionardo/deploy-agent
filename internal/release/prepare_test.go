@@ -51,7 +51,6 @@ func TestPrepareRejectsSymlink(t *testing.T) {
 	require.ErrorContains(t, err, "unsupported entry")
 }
 
-
 func TestPrepareAppliesReleaseRetention(t *testing.T) {
 	dir := t.TempDir()
 	setup, _ := writePreparedFixture(t, dir, []zipEntry{{name: "deploy-agent.toml", data: "schema-version=1\n", mode: 0600}})
