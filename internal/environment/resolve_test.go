@@ -86,3 +86,18 @@ QUOTED='dotenv:QUOTED'
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{"PORT": "8080", "MODE": "production", "QUOTED": "hello world"}, values)
 }
+
+func TestApplyUsesOnlyAllowlistedBaseEnvironment(t *testing.T) {
+	result, err := Apply(
+		[]string{"PATH=/bin", "PORT=80", "PORT=81"},
+		map[string]string{"PORT": "8080", "API_TOKEN": "sensitive-value"},
+	)
+	require.NoError(t, err)
+	require.Equal(t, []string{"PATH=/bin", "PORT=8080", "API_TOKEN=sensitive-value"}, result)
+}
+
+func TestApplyRejectsNULValues(t *testing.T) {
+	_, err := Apply(nil, map[string]string{"TOKEN": "bad\x00value"})
+	require.Error(t, err)
+	require.NotContains(t, err.Error(), "bad")
+}
