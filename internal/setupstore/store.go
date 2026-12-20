@@ -33,10 +33,8 @@ func Paths(setupPath string) (envFile, secretFile string, err error) {
 	if err := os.MkdirAll(dir, mode); err != nil {
 		return "", "", fmt.Errorf("setup store directory: %w", err)
 	}
-	if runtime.GOOS != "windows" {
-		if err := os.Chmod(dir, 0700); err != nil {
-			return "", "", fmt.Errorf("setup store permissions: %w", err)
-		}
+	if err := os.Chmod(dir, mode); err != nil {
+		return "", "", fmt.Errorf("setup store permissions: %w", err)
 	}
 	return filepath.Join(dir, "env.toml"), filepath.Join(dir, "secrets.store"), nil
 }
