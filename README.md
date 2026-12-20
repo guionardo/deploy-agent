@@ -21,13 +21,14 @@ In a dedicated setup directory, add a trusted [SHA-256 pin](docs/configuration.m
 ```sh
 deploy-agent status
 deploy-agent reconcile --artifact release.zip
+deploy-agent fetch --url https://releases.example.test/editora.zip --setup setup.toml
 deploy-agent prepare
 deploy-agent serve --release .deploy-agent/<setup-name>/releases/<digest> --setup setup.toml --port 9000
 deploy-agent release list --setup setup.toml
 deploy-agent status
 ```
 
-The expected transition on a fresh setup is from `missing` to `staged`. `prepare` then extracts the verified archive without switching the active application. `serve --release` runs a prepared release through the existing readiness and proxy gates. After interruption, repeat the same reconcile command. The agent checks the stored bytes before resuming. A release that passes readiness is recorded as active, so it can later be served with `deploy-agent serve --active --setup setup.toml --port 9000`; readiness is checked again on startup. See [staging recovery](docs/deployment-lifecycle.md#local-staging).
+The expected transition on a fresh setup is from `missing` to `staged`. Use `reconcile` for an already downloaded artifact or `fetch` for an explicit HTTP(S) download; both require the trusted local SHA-256 pin and use the same staging verification path. `prepare` then extracts the verified archive without switching the active application. `serve --release` runs a prepared release through the existing readiness and proxy gates. After interruption, repeat the same staging command. The agent checks the stored bytes before resuming. A release that passes readiness is recorded as active, so it can later be served with `deploy-agent serve --active --setup setup.toml --port 9000`; readiness is checked again on startup. See [staging recovery](docs/deployment-lifecycle.md#local-staging).
 
 ## Run the supervised application and proxy
 

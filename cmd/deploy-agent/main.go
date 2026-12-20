@@ -51,7 +51,7 @@ func rootCommand() *cobra.Command {
 	root.AddCommand(validate)
 	root.AddCommand(environmentCommand(), secretCommand())
 	root.AddCommand(proxyCommand())
-	root.AddCommand(serveCommand(), prepareCommand(), releaseCommand())
+	root.AddCommand(serveCommand(), prepareCommand(), releaseCommand(), fetchCommand())
 	for _, name := range []string{"status", "reconcile"} {
 		var local, artifact string
 		cmd := &cobra.Command{
@@ -77,6 +77,27 @@ func rootCommand() *cobra.Command {
 		root.AddCommand(cmd)
 	}
 	return root
+}
+
+func fetchCommand() *cobra.Command {
+	var setup, sourceURL string
+	command := &cobra.Command{
+		Use:   "fetch",
+		Short: "Download and stage a verified artifact from an HTTP(S) source",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			state, err := release.Fetch(cmd.Context(), setup, sourceURL)
+			if err != nil {
+				return err
+			}
+			cmd.Println(state)
+			return nil
+		},
+	}
+	command.Flags().StringVar(&setup, "setup", "setup.toml", "local setup file")
+	command.Flags().StringVar(&sourceURL, "url", "", "artifact URL")
+	_ = command.MarkFlagRequired("url")
+	return command
 }
 
 func prepareCommand() *cobra.Command {
