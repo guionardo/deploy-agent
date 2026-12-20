@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
@@ -28,9 +29,29 @@ type installation struct {
 	Source        *struct{ SHA256 string }
 	SchemaVersion int `toml:"schema-version"`
 	Setup         struct{ Name string }
-	Update        struct {
+	Secrets       struct {
+		Provider string
+		Service  string
+		Account  string
+	}
+	Update struct {
 		Retain *int `toml:"retain-releases"`
 	}
+}
+
+// Setup contains the local identity and release pin used by setup-scoped
+// stores.
+type Setup struct {
+	Name         string
+	SourceSHA256 string
+	SecretStore  SecretStore
+}
+
+// SecretStore selects the setup's encrypted secret-key provider.
+type SecretStore struct {
+	Provider string
+	Service  string
+	Account  string
 }
 
 // Validate checks the two v1 documents without loading a runtime or resolving secrets.
@@ -69,27 +90,63 @@ func Validate(manifestPath, setupPath string) error {
 
 // LoadSetup validates local policy and returns the optional artifact pin.
 func LoadSetup(setupPath string) (string, error) {
+	setup, err := LoadSetupConfig(setupPath)
+	if err != nil {
+		return "", err
+	}
+	return setup.SourceSHA256, nil
+}
+
+// LoadSetupConfig validates local policy and returns setup identity and pin.
+func LoadSetupConfig(setupPath string) (Setup, error) {
 	var local installation
 	if err := decode(setupPath, &local); err != nil {
-		return "", fmt.Errorf("setup: %w", err)
+		return Setup{}, fmt.Errorf("setup: %w", err)
 	}
 	if local.SchemaVersion != 1 {
-		return "", errors.New("setup: schema-version must be 1")
+		return Setup{}, errors.New("setup: schema-version must be 1")
 	}
 	if strings.TrimSpace(local.Setup.Name) == "" {
-		return "", errors.New("setup: setup.name is required")
+		return Setup{}, errors.New("setup: setup.name is required")
+	}
+	if filepath.Base(local.Setup.Name) != local.Setup.Name || local.Setup.Name == "." || local.Setup.Name == ".." || strings.ContainsRune(local.Setup.Name, 0) {
+		return Setup{}, errors.New("setup: setup.name must be a single safe path component")
 	}
 	if n := local.Update.Retain; n != nil && *n < 1 {
-		return "", errors.New("setup: update.retain-releases must be positive")
+		return Setup{}, errors.New("setup: update.retain-releases must be positive")
+	}
+	setup := Setup{
+		Name: local.Setup.Name,
+		SecretStore: SecretStore{
+			Provider: local.Secrets.Provider,
+			Service:  local.Secrets.Service,
+			Account:  local.Secrets.Account,
+		},
+	}
+	if setup.SecretStore.Provider == "" {
+		setup.SecretStore.Provider = "file"
+	}
+	if setup.SecretStore.Provider != "file" && setup.SecretStore.Provider != "os" {
+		return Setup{}, errors.New("setup: secrets.provider must be file or os")
+	}
+	if setup.SecretStore.Service == "" {
+		setup.SecretStore.Service = "deploy-agent"
+	}
+	if setup.SecretStore.Account == "" {
+		setup.SecretStore.Account = setup.Name
+	}
+	if setup.SecretStore.Provider == "os" && (setup.SecretStore.Service == "" || setup.SecretStore.Account == "") {
+		return Setup{}, errors.New("setup: os secret provider requires secrets.service and secrets.account")
 	}
 	if local.Source == nil {
-		return "", nil
+		return setup, nil
 	}
 	digest, err := hex.DecodeString(local.Source.SHA256)
 	if err != nil || len(digest) != sha256.Size {
-		return "", errors.New("setup: source.sha256 requires 64 hexadecimal digits")
+		return Setup{}, errors.New("setup: source.sha256 requires 64 hexadecimal digits")
 	}
-	return hex.EncodeToString(digest), nil
+	setup.SourceSHA256 = hex.EncodeToString(digest)
+	return setup, nil
 }
 
 func decode(path string, dst any) error {
