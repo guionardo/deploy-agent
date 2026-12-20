@@ -109,7 +109,6 @@ name = "demo"
 	require.ErrorContains(t, Validate(manifestPath, setupPath), "requires a target")
 }
 
-
 func TestLoadManifestDatabaseRequiresSupportedEngine(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "deploy-agent.toml")
