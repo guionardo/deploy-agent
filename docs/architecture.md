@@ -1,6 +1,7 @@
 # Architecture baseline
 
-This is a proposed implementation baseline, not a completed system. Accepted product principles are separated from proposed implementation choices in the ADRs.
+This document describes the current implementation baseline. Accepted product
+principles remain separated from proposed implementation choices in the ADRs.
 
 ```mermaid
 flowchart LR
@@ -16,8 +17,34 @@ flowchart LR
   Health[Health and telemetry] --> Reconcile
 ```
 
-Each setup owns its manifest, local configuration, state, release directories, process lock, secret store, logs, and persistent data references. The core coordinates desired and observed state; runtime providers prepare and start a specific runtime. Python with `uv` is the first specialized provider, and Django with SQLite is the initial qualification scenario.
+Each setup owns its manifest, local configuration, state, release directories,
+secret store, logs, and persistent data references. The core coordinates
+desired and observed state; runtime providers prepare and start a specific
+runtime. Python with `uv` is the first specialized provider, and Django with
+SQLite is the initial qualification scenario.
 
-Implemented in the current foundation are setup-scoped encrypted secrets, environment reference resolution, an allowlisted process-environment builder, and a cross-platform process boundary with HTTP readiness polling. Remaining choices include immutable release directories, a persistent reconciliation state machine, dynamic loopback ports, maintenance mode, graceful draining, explicit recovery policies, local IPC, OS-native service integration, setup-specific locks, and independent configuration/secret revisions; these remain proposals until implemented and validated.
+The implemented foundation includes:
+
+- universal `deploy-agent.toml` and setup-local `setup.toml` validation;
+- generic and `python-uv` runtime command boundaries;
+- verified local artifact staging, immutable prepared releases, active-release
+  selection, bounded retention and rollback paths;
+- setup-scoped environment management and encrypted secrets through
+  `gs-secrets v0.6.0`;
+- explicit environment resolution with redaction and an allowlisted process
+  environment;
+- native process supervision, readiness polling and a lifecycle-aware local
+  HTTP proxy with draining and bounded retries;
+- TCP, filesystem and engine-aware PostgreSQL, MySQL, SQLite and Oracle
+  dependency checks;
+- durable lifecycle state and sanitized JSONL events, with optional
+  asynchronous OTLP/HTTP publication.
+
+The remaining work is qualification and operational expansion: source
+retrieval without a supplied local artifact, dynamic port allocation, local
+administrative IPC and authorization, OS-native service integration, complete
+crash/reboot recovery qualification, persistent-data recovery workflows,
+application telemetry endpoint injection, managed Collector lifecycle and
+optional `uv` installation. These are not implied by the current foundation.
 
 Security boundaries are the source and release verification boundary, archive extraction boundary, hook/dependency execution boundary, setup boundary, OS identity boundary, secret-key boundary, and local-administration boundary. Independent directories or encrypted vaults do not provide strong isolation when processes share an OS identity.
