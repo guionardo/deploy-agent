@@ -54,7 +54,7 @@ func TestPrepareRejectsSymlink(t *testing.T) {
 
 func TestPrepareAppliesReleaseRetention(t *testing.T) {
 	dir := t.TempDir()
-	setup, pin := writePreparedFixture(t, dir, []zipEntry{{name: "deploy-agent.toml", data: "schema-version=1\n", mode: 0600}})
+	setup, _ := writePreparedFixture(t, dir, []zipEntry{{name: "deploy-agent.toml", data: "schema-version=1\n", mode: 0600}})
 	setupData, err := os.ReadFile(setup)
 	require.NoError(t, err)
 	setupData = append(setupData, []byte("\n[update]\nretain-releases=1\n")...)
