@@ -153,8 +153,16 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 	if m.current != nil && m.state.State == StateActive && m.state.Revision == revision {
 		return nil
 	}
+	if m.current != nil && m.state.State == StateActive && m.state.Revision != revision {
+		if err := m.recordEvent("configuration_changed", revision); err != nil {
+			return err
+		}
+	}
 	if err := health.CheckDependencies(ctx, manifest, setup, setupPath); err != nil {
 		_ = m.transition(StateFailed, "dependency_readiness_failed", revision)
+		return err
+	}
+	if err := m.recordEvent("dependency_readiness_passed", revision); err != nil {
 		return err
 	}
 	if err := m.transition(StateStarting, "start_requested", revision); err != nil {
@@ -303,6 +311,23 @@ func (m *Manager) transition(state, kind, revision string) error {
 		return err
 	}
 	return m.log(event{Time: m.state.Updated, Type: kind, Setup: m.setupID, Operation: m.operation, PreviousState: previous, NextState: state, State: state, Revision: revision, Outcome: "success"})
+}
+
+func (m *Manager) recordEvent(kind, revision string) error {
+	if m.operation == "" {
+		m.operation = newOperationID()
+	}
+	return m.log(event{
+		Time:          time.Now().UTC().Format(time.RFC3339Nano),
+		Type:          kind,
+		Setup:         m.setupID,
+		Operation:     m.operation,
+		PreviousState: m.state.State,
+		NextState:     m.state.State,
+		State:         m.state.State,
+		Revision:      revision,
+		Outcome:       "success",
+	})
 }
 
 func (m *Manager) persist() error {
