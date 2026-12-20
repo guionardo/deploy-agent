@@ -23,8 +23,12 @@ func TestListPreparedReleases(t *testing.T) {
 
 	got, err := List(setup)
 	require.NoError(t, err)
+	aPath, err := filepath.EvalSymlinks(filepath.Join(releases, "a"))
+	require.NoError(t, err)
+	bPath, err := filepath.EvalSymlinks(filepath.Join(releases, "b"))
+	require.NoError(t, err)
 	require.Equal(t, []PreparedRelease{
-		{Digest: "a", Path: filepath.Join(releases, "a"), Active: false},
-		{Digest: "b", Path: filepath.Join(releases, "b"), Active: true},
+		{Digest: "a", Path: aPath, Active: false},
+		{Digest: "b", Path: bPath, Active: true},
 	}, got)
 }
