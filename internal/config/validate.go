@@ -17,6 +17,7 @@ type manifest struct {
 	SchemaVersion int `toml:"schema-version"`
 	Application   struct{ Name string }
 	Runtime       struct{ Provider, Version string }
+	Dependencies  map[string]DependencyCheck
 	Process       struct {
 		Web struct {
 			Command []string
@@ -34,7 +35,6 @@ type manifest struct {
 			}
 			Environment  map[string]string
 			Dotenv       []string
-			Dependencies map[string]DependencyCheck
 		}
 	}
 }
@@ -192,7 +192,7 @@ func LoadManifest(manifestPath string) (Manifest, error) {
 	if web.Environment == nil {
 		web.Environment = map[string]string{}
 	}
-	dependencies, err := validateDependencyChecks(web.Dependencies)
+	dependencies, err := validateDependencyChecks(app.Dependencies)
 	if err != nil {
 		return Manifest{}, err
 	}
