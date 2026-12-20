@@ -28,7 +28,7 @@ The first implementation supports:
 
 Checks run before a new release is activated, using the agent's effective permissions. A `required` failure blocks activation; `advisory` emits a warning and allows activation. Each check has a bounded `timeout-ms` (default 1000, maximum 60000). Credentials, raw responses and targets are not written to the log.
 
-Database checks require an explicit engine and a setup-local secret reference. The first supported engines are `postgres` and `mysql`; unsupported engines fail validation instead of falling back to TCP. Oracle and minimum-free-space checks remain future extensions. See the [lifecycle rules](deployment-lifecycle.md#dependency-readiness).
+Database checks require an explicit engine and a setup-local secret reference. The first supported engines are `postgres`, `mysql` and `sqlite`; unsupported engines fail validation instead of falling back to TCP. Oracle and minimum-free-space checks remain future extensions. See the [lifecycle rules](deployment-lifecycle.md#dependency-readiness).
 
 ## Configuration model
 
