@@ -27,7 +27,7 @@ func TestReconcileStartsAndStopsProcess(t *testing.T) {
 	defer cancel()
 	require.NoError(t, manager.Reconcile(ctx, manifestPath, setupPath, []string{
 		"DEPLOY_AGENT_LIFECYCLE_HELPER=1",
-		"DEPLOY_AGENT_EXPECTED_DIR="+dir,
+		"DEPLOY_AGENT_EXPECTED_DIR=" + dir,
 	}, ""))
 	require.Equal(t, StateActive, manager.state.State)
 	require.NoError(t, manager.Stop(ctx))
