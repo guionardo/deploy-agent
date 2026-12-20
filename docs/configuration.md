@@ -2,7 +2,7 @@
 
 ## Validation scope
 
-`deploy-agent validate` supports the following initial subset. Both documents require integer `schema-version = 1`. Unknown fields and unsupported versions fail validation. The remaining lifecycle and environment features described below are planned.
+`deploy-agent validate` supports the following configuration subset. Both documents require integer `schema-version = 1`. Unknown fields and unsupported versions fail validation. Runtime lifecycle and process supervision remain planned.
 
 - [Application manifest](../examples/deploy-agent.toml) requires nonblank `application.name`, `runtime.provider` and a string array `process.web.command` starting with an executable name. Optional fields are `runtime.version` (string) and `process.web.health.path` (absolute path without query or fragment). Provider availability and executable existence are checked only in future deployment phases.
 - [Local setup](../examples/setup.toml) requires a nonblank `setup.name`. Optional `update.retain-releases` counts previous releases and must be at least one when supplied. Optional `[secrets]` selects `file` (default) or `os`; the latter uses the host credential store with its configured service and account. Validation performs no cleanup.
@@ -44,7 +44,11 @@ It never falls back silently to a file.
 
 Release retention is also setup-local. For example, `[update].retain-releases = 3` keeps the active release plus up to three previous releases as rollback backups. Cleanup must preserve active, candidate, and recovery-referenced releases, and retention does not include persistent application data.
 
-A minimal deployment manifest may look like:
+A complete configuration example keeps portable deployment intent in
+`deploy-agent.toml`, setup-local policy in `setup.toml`, and dotenv values in
+a separate file:
+
+`deploy-agent.toml`:
 
 ```toml
 schema-version = 1
@@ -58,10 +62,39 @@ version = "3.13"
 
 [process.web]
 command = ["uv", "run", "gunicorn", "app.wsgi"]
+dotenv = ["app.env"]
 
 [process.web.health]
 path = "/health"
+
+[process.web.environment]
+PUBLIC_URL = "env:PUBLIC_URL"
+API_TOKEN = "secret:API_TOKEN"
+PORT = "dotenv:PORT"
+HOST = "inherit:HOST"
 ```
+
+`setup.toml`:
+
+```toml
+schema-version = 1
+
+[setup]
+name = "my-app"
+
+[secrets]
+provider = "file"
+```
+
+`app.env`:
+
+```dotenv
+PORT=8080
+```
+
+The resolver only returns names declared in `process.web.environment`. It does
+not copy the host environment wholesale, and it never places secret values in
+configuration files or diagnostics.
 
 The agent reads `deploy-agent.toml` for deployment behavior, while the selected runtime provider may read `pyproject.toml`, `composer.json`, `package.json`, or another native project file for runtime-specific metadata. These files must not silently override the universal deployment contract; precedence and conflicts must be validated explicitly.
 
