@@ -232,8 +232,8 @@ func validateDependencyChecks(values map[string]DependencyCheck) (map[string]Dep
 		if check.Kind != "tcp" && check.Kind != "filesystem" && check.Kind != "database" {
 			return nil, fmt.Errorf("manifest: dependency %q kind must be tcp, filesystem, or database", name)
 		}
-		if check.Kind == "database" && check.Engine != "postgres" && check.Engine != "mysql" && check.Engine != "sqlite" {
-			return nil, fmt.Errorf("manifest: dependency %q database engine must be postgres, mysql, or sqlite", name)
+		if check.Kind == "database" && check.Engine != "postgres" && check.Engine != "mysql" && check.Engine != "sqlite" && check.Engine != "oracle" {
+			return nil, fmt.Errorf("manifest: dependency %q database engine must be postgres, mysql, sqlite, or oracle", name)
 		}
 		if check.Kind != "database" && check.Engine != "" {
 			return nil, fmt.Errorf("manifest: dependency %q engine is only valid for database checks", name)
