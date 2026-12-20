@@ -25,10 +25,11 @@ The first implementation supports:
 |---|---|
 | `tcp` | Opens and closes a TCP connection to the setup target. This covers basic reachability for services; it does not authenticate or perform a protocol handshake. `database` is the explicit kind for engine-aware probes. |
 | `filesystem` | Checks existence, read access and/or directory write access. Write access uses an exclusive temporary file and removes only that file. |
+| `database` | Opens a database/sql connection and executes `PingContext` using the configured engine driver. |
 
 Checks run before a new release is activated, using the agent's effective permissions. A `required` failure blocks activation; `advisory` emits a warning and allows activation. Each check has a bounded `timeout-ms` (default 1000, maximum 60000). Credentials, raw responses and targets are not written to the log.
 
-Database checks require an explicit engine and a setup-local secret reference. The first supported engines are `postgres`, `mysql` and `sqlite`; unsupported engines fail validation instead of falling back to TCP. Oracle and minimum-free-space checks remain future extensions. See the [lifecycle rules](deployment-lifecycle.md#dependency-readiness).
+Database checks require an explicit engine and a setup-local secret reference. The supported engines are `postgres`, `mysql`, `sqlite` and `oracle`; unsupported engines fail validation instead of falling back to TCP. Minimum-free-space checks remain a future extension. See the [lifecycle rules](deployment-lifecycle.md#dependency-readiness).
 
 ## Configuration model
 

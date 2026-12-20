@@ -121,12 +121,12 @@ provider = "generic"
 command = ["demo"]
 [dependencies.database]
 kind = "database"
-engine = "oracle"
+engine = "mssql"
 `
 	require.NoError(t, os.WriteFile(path, []byte(manifest), 0600))
 
 	_, err := LoadManifest(path)
-	require.ErrorContains(t, err, "engine must be postgres, mysql, or sqlite")
+	require.ErrorContains(t, err, "engine must be postgres, mysql, sqlite, or oracle")
 }
 
 func TestValidateDatabaseRequiresConnectionReference(t *testing.T) {

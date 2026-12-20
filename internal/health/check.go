@@ -16,6 +16,7 @@ import (
 	"github.com/guionardo/deploy-agent/internal/config"
 	"github.com/guionardo/deploy-agent/internal/setupstore"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	_ "github.com/sijms/go-ora/v2"
 	_ "modernc.org/sqlite"
 )
 
@@ -89,7 +90,7 @@ func probeDatabase(ctx context.Context, engine, reference, setupPath string) err
 	if !exists {
 		return errors.New("database connection secret is not configured")
 	}
-	driver := map[string]string{"postgres": "pgx", "mysql": "mysql", "sqlite": "sqlite"}[engine]
+	driver := map[string]string{"postgres": "pgx", "mysql": "mysql", "sqlite": "sqlite", "oracle": "oracle"}[engine]
 	if driver == "" {
 		return errors.New("unsupported database engine")
 	}
