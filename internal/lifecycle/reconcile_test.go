@@ -2,6 +2,7 @@ package lifecycle
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,6 +40,13 @@ func TestReconcileStartsAndStopsProcess(t *testing.T) {
 	require.Contains(t, string(events), "process_active")
 	require.Contains(t, string(events), "process_idle")
 	require.NotContains(t, string(events), "DEPLOY_AGENT_LIFECYCLE_HELPER=1")
+	for _, line := range strings.Split(strings.TrimSpace(string(events)), "\n") {
+		var recorded event
+		require.NoError(t, json.Unmarshal([]byte(line), &recorded))
+		require.Equal(t, "demo", recorded.Setup)
+		require.NotEmpty(t, recorded.Operation)
+		require.NotEmpty(t, recorded.NextState)
+	}
 }
 
 func TestLifecycleHelper(t *testing.T) {

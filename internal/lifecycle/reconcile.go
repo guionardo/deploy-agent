@@ -3,6 +3,7 @@ package lifecycle
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -40,11 +41,15 @@ type persistedState struct {
 }
 
 type event struct {
-	Time     string `json:"time"`
-	Type     string `json:"type"`
-	State    string `json:"state"`
-	Revision string `json:"revision,omitempty"`
-	Outcome  string `json:"outcome"`
+	Time          string `json:"time"`
+	Type          string `json:"type"`
+	Setup         string `json:"setup"`
+	Operation     string `json:"operation"`
+	PreviousState string `json:"previous_state,omitempty"`
+	NextState     string `json:"next_state"`
+	State         string `json:"state"`
+	Revision      string `json:"revision,omitempty"`
+	Outcome       string `json:"outcome"`
 }
 
 // Manager owns one setup's process and durable lifecycle evidence.
@@ -52,6 +57,8 @@ type Manager struct {
 	mu        sync.Mutex
 	statePath string
 	eventPath string
+	setupID   string
+	operation string
 	current   *process.Instance
 	state     persistedState
 	proxy     *proxy.Proxy
@@ -95,6 +102,7 @@ func New(setupPath string) (*Manager, error) {
 	manager := &Manager{
 		statePath: filepath.Join(dir, "lifecycle.json"),
 		eventPath: filepath.Join(dir, "events.jsonl"),
+		setupID:   setup.Name,
 		state:     persistedState{State: StateIdle},
 	}
 	if err := manager.loadState(); err != nil {
@@ -133,6 +141,7 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.operation = newOperationID()
 	if m.current != nil {
 		select {
 		case <-m.current.Done():
@@ -208,6 +217,7 @@ func proxyTarget(healthURL string) (*url.URL, error) {
 func (m *Manager) Stop(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.operation = newOperationID()
 	if m.current == nil {
 		return m.transition(StateIdle, "stop_noop", m.state.Revision)
 	}
@@ -244,6 +254,7 @@ func (m *Manager) Monitor(ctx context.Context, manifestPath, setupPath string, b
 			_ = current.Wait()
 			m.mu.Lock()
 			m.current = nil
+			m.operation = newOperationID()
 			_ = m.transition(StateFailed, "process_crashed", m.state.Revision)
 			m.mu.Unlock()
 			attempts++
@@ -283,11 +294,15 @@ func (m *Manager) loadState() error {
 }
 
 func (m *Manager) transition(state, kind, revision string) error {
+	if m.operation == "" {
+		m.operation = newOperationID()
+	}
+	previous := m.state.State
 	m.state = persistedState{State: state, Revision: revision, Updated: time.Now().UTC().Format(time.RFC3339Nano)}
 	if err := m.persist(); err != nil {
 		return err
 	}
-	return m.log(event{Time: m.state.Updated, Type: kind, State: state, Revision: revision, Outcome: "success"})
+	return m.log(event{Time: m.state.Updated, Type: kind, Setup: m.setupID, Operation: m.operation, PreviousState: previous, NextState: state, State: state, Revision: revision, Outcome: "success"})
 }
 
 func (m *Manager) persist() error {
@@ -346,4 +361,13 @@ func parseEnvironment(entries []string) map[string]string {
 		}
 	}
 	return values
+}
+
+func newOperationID() string {
+	var value [16]byte
+	if _, err := rand.Read(value[:]); err == nil {
+		return hex.EncodeToString(value[:])
+	}
+	hash := sha256.Sum256([]byte(time.Now().UTC().String()))
+	return hex.EncodeToString(hash[:])
 }
