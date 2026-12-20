@@ -2,7 +2,7 @@
 
 One setup. One agent. One application.
 
-Deploy Agent is a cross-platform, pull-based deployment and application lifecycle agent under development. The CLI validates configuration, stages local artifacts, and manages setup-scoped environment values and secrets. It never starts a process or downloads a release.
+Deploy Agent is a cross-platform, pull-based deployment and application lifecycle agent under development. The CLI validates configuration, stages local artifacts, manages setup-scoped environment values and secrets, and runs prepared releases through a lifecycle-aware proxy. It does not download releases automatically; the operator supplies the verified local artifact.
 
 ## Validate a setup
 

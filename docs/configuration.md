@@ -2,7 +2,7 @@
 
 ## Validation scope
 
-`deploy-agent validate` supports the following configuration subset. Both documents require integer `schema-version = 1`. Unknown fields and unsupported versions fail validation. Runtime lifecycle and process supervision remain planned.
+`deploy-agent validate` supports the following configuration subset. Both documents require integer `schema-version = 1`. Unknown fields and unsupported versions fail validation. The validator does not execute processes; runtime lifecycle and process supervision are provided by `serve`.
 
 - [Application manifest](../examples/deploy-agent.toml) requires nonblank `application.name`, `runtime.provider` and a string array `process.web.command` starting with an executable name. Optional fields are `runtime.version` (string) and `process.web.health.path` (absolute path without query or fragment). Executable availability is checked during lifecycle reconciliation before a process starts. The implemented runtime boundary currently supports `generic` and `python-uv`; `python-uv` commands must start with `uv`.
 - [Local setup](../examples/setup.toml) requires a nonblank `setup.name`. Optional `update.retain-releases` counts previous releases and must be at least one when supplied. Optional `[secrets]` selects `file` (default) or `os`; the latter uses the host credential store with its configured service and account. Validation performs no cleanup.
