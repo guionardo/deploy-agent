@@ -64,6 +64,17 @@ type ProcessRestart struct {
 	BackoffMS   int
 }
 
+type DependencyCheck struct {
+	Kind      string
+	Policy    string
+	TimeoutMS int `toml:"timeout-ms"`
+	Access    []string
+}
+
+type DependencyTarget struct {
+	Target string
+}
+
 type installation struct {
 	Source        *struct{ SHA256 string }
 	SchemaVersion int `toml:"schema-version"`
@@ -180,6 +191,52 @@ func LoadManifest(manifestPath string) (Manifest, error) {
 		manifest.HealthPath = web.Health.Path
 	}
 	return manifest, nil
+}
+
+func validateDependencyChecks(values map[string]DependencyCheck) (map[string]DependencyCheck, error) {
+	if values == nil {
+		return map[string]DependencyCheck{}, nil
+	}
+	result := make(map[string]DependencyCheck, len(values))
+	for name, check := range values {
+		if !validEnvironmentName(name) {
+			return nil, errors.New("manifest: dependencies contains an invalid name")
+		}
+		if check.Kind != "tcp" && check.Kind != "filesystem" {
+			return nil, fmt.Errorf("manifest: dependency %q kind must be tcp or filesystem", name)
+		}
+		if check.Policy == "" {
+			check.Policy = "required"
+		}
+		if check.Policy != "required" && check.Policy != "advisory" {
+			return nil, fmt.Errorf("manifest: dependency %q policy must be required or advisory", name)
+		}
+		if check.TimeoutMS == 0 {
+			check.TimeoutMS = 1000
+		}
+		if check.TimeoutMS < 1 || check.TimeoutMS > 60000 {
+			return nil, fmt.Errorf("manifest: dependency %q timeout-ms must be between 1 and 60000", name)
+		}
+		if check.Kind == "filesystem" {
+			if len(check.Access) == 0 {
+				check.Access = []string{"exists"}
+			}
+			seen := make(map[string]bool, len(check.Access))
+			for _, access := range check.Access {
+				if access != "exists" && access != "read" && access != "write" {
+					return nil, fmt.Errorf("manifest: dependency %q filesystem access must be exists, read, or write", name)
+				}
+				if seen[access] {
+					return nil, fmt.Errorf("manifest: dependency %q filesystem access is duplicated", name)
+				}
+				seen[access] = true
+			}
+		} else if len(check.Access) != 0 {
+			return nil, fmt.Errorf("manifest: dependency %q tcp does not support access", name)
+		}
+		result[name] = check
+	}
+	return result, nil
 }
 
 func validateEnvironmentReference(name, reference string) error {
