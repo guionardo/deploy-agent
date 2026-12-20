@@ -108,3 +108,48 @@ name = "demo"
 	require.NoError(t, os.WriteFile(setupPath, []byte(setup), 0600))
 	require.ErrorContains(t, Validate(manifestPath, setupPath), "requires a target")
 }
+
+
+func TestLoadManifestDatabaseRequiresSupportedEngine(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "deploy-agent.toml")
+	manifest := `schema-version = 1
+[application]
+name = "demo"
+[runtime]
+provider = "generic"
+[process.web]
+command = ["demo"]
+[dependencies.database]
+kind = "database"
+engine = "oracle"
+`
+	require.NoError(t, os.WriteFile(path, []byte(manifest), 0600))
+
+	_, err := LoadManifest(path)
+	require.ErrorContains(t, err, "engine must be postgres or mysql")
+}
+
+func TestValidateDatabaseRequiresConnectionReference(t *testing.T) {
+	dir := t.TempDir()
+	manifestPath := filepath.Join(dir, "deploy-agent.toml")
+	setupPath := filepath.Join(dir, "setup.toml")
+	manifest := `schema-version = 1
+[application]
+name = "demo"
+[runtime]
+provider = "generic"
+[process.web]
+command = ["demo"]
+[dependencies.database]
+kind = "database"
+engine = "postgres"
+`
+	setup := `schema-version = 1
+[setup]
+name = "demo"
+`
+	require.NoError(t, os.WriteFile(manifestPath, []byte(manifest), 0600))
+	require.NoError(t, os.WriteFile(setupPath, []byte(setup), 0600))
+	require.ErrorContains(t, Validate(manifestPath, setupPath), "requires a connection reference")
+}
