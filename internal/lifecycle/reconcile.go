@@ -144,7 +144,7 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 	}
 	candidate, err := process.Start(process.Spec{
 		Command:     command,
-		Directory:   filepath.Dir(setupPath),
+		Directory:   filepath.Dir(manifestPath),
 		Environment: env,
 	})
 	if err != nil {
