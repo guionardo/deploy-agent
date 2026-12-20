@@ -51,7 +51,7 @@ func rootCommand() *cobra.Command {
 	root.AddCommand(validate)
 	root.AddCommand(environmentCommand(), secretCommand())
 	root.AddCommand(proxyCommand())
-	root.AddCommand(serveCommand(), prepareCommand())
+	root.AddCommand(serveCommand(), prepareCommand(), releaseCommand())
 	for _, name := range []string{"status", "reconcile"} {
 		var local, artifact string
 		cmd := &cobra.Command{
@@ -95,6 +95,32 @@ func prepareCommand() *cobra.Command {
 		},
 	}
 	command.Flags().StringVar(&setup, "setup", "setup.toml", "local setup file")
+	return command
+}
+
+func releaseCommand() *cobra.Command {
+	var setup string
+	command := &cobra.Command{Use: "release", Short: "Inspect prepared releases"}
+	list := &cobra.Command{
+		Use:  "list",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			releases, err := release.List(setup)
+			if err != nil {
+				return err
+			}
+			for _, item := range releases {
+				label := "retained"
+				if item.Active {
+					label = "active"
+				}
+				fmt.Fprintf(cmd.OutOrStdout(), "%s %s %s\n", label, item.Digest, item.Path)
+			}
+			return nil
+		},
+	}
+	list.Flags().StringVar(&setup, "setup", "setup.toml", "local setup file")
+	command.AddCommand(list)
 	return command
 }
 
