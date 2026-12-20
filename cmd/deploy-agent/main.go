@@ -126,6 +126,7 @@ func proxyCommand() *cobra.Command {
 }
 func serveCommand() *cobra.Command {
 	var manifestPath, setupPath, listenAddress, backendAddress string
+	var port int
 	var baseEnv []string
 	command := &cobra.Command{
 		Use:   "serve",
@@ -135,6 +136,18 @@ func serveCommand() *cobra.Command {
 			manifest, err := config.LoadManifest(manifestPath)
 			if err != nil {
 				return err
+			}
+			if backendAddress == "" {
+				if port < 1 || port > 65535 {
+					return errors.New("serve: provide --backend or a valid --port")
+				}
+				backendAddress = fmt.Sprintf("http://127.0.0.1:%d", port)
+				if manifest.HealthPath != "" {
+					backendAddress += manifest.HealthPath
+				}
+				baseEnv = append(baseEnv, fmt.Sprintf("PORT=%d", port))
+			} else if port != 0 {
+				return errors.New("serve: --backend and --port are mutually exclusive")
 			}
 			backend, err := url.Parse(backendAddress)
 			if err != nil || backend.Scheme == "" || backend.Host == "" || backend.User != nil {
@@ -185,11 +198,10 @@ func serveCommand() *cobra.Command {
 	command.Flags().StringVar(&setupPath, "setup", "setup.toml", "local setup file")
 	command.Flags().StringVar(&listenAddress, "listen", "127.0.0.1:8080", "proxy listen address")
 	command.Flags().StringVar(&backendAddress, "backend", "", "application readiness and backend URL")
+	command.Flags().IntVar(&port, "port", 0, "loopback application port; injects PORT into the process")
 	command.Flags().StringArrayVar(&baseEnv, "env", nil, "explicit base environment entry NAME=VALUE (repeatable)")
-	_ = command.MarkFlagRequired("backend")
 	return command
 }
-
 func newProxy(manifest config.Manifest) *proxy.Proxy {
 	return proxy.NewWithRetry(nil, proxy.RetryPolicy{
 		MaxAttempts: manifest.ProxyRetry.MaxAttempts,
