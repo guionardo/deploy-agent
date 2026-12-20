@@ -120,7 +120,7 @@ func TestResolveReleaseManifest(t *testing.T) {
 	expected, err := filepath.EvalSymlinks(filepath.Join(releaseDir, "deploy-agent.toml"))
 	require.NoError(t, err)
 	require.Equal(t, expected, mustResolveManifest(t, "deploy-agent.toml", releaseDir, setup, false))
-	_, err := resolveReleaseManifest("deploy-agent.toml", "release", setup, true)
+	_, err = resolveReleaseManifest("deploy-agent.toml", "release", setup, true)
 	require.ErrorContains(t, err, "mutually exclusive")
 }
 
