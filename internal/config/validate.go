@@ -22,6 +22,7 @@ type manifest struct {
 			Command     []string
 			Health      *struct{ Path string }
 			Environment map[string]string
+			Dotenv      []string
 		}
 	}
 }
@@ -30,6 +31,7 @@ type manifest struct {
 // runtime provider.
 type Manifest struct {
 	Environment map[string]string
+	Dotenv      []string
 }
 
 type installation struct {
@@ -105,10 +107,15 @@ func LoadManifest(manifestPath string) (Manifest, error) {
 			return Manifest{}, fmt.Errorf("manifest: %w", err)
 		}
 	}
+	for _, path := range web.Dotenv {
+		if path == "" || filepath.IsAbs(path) || !filepath.IsLocal(path) {
+			return Manifest{}, errors.New("manifest: process.web.dotenv paths must be non-empty relative local paths")
+		}
+	}
 	if web.Environment == nil {
 		web.Environment = map[string]string{}
 	}
-	return Manifest{Environment: web.Environment}, nil
+	return Manifest{Environment: web.Environment, Dotenv: append([]string{}, web.Dotenv...)}, nil
 }
 
 func validateEnvironmentReference(name, reference string) error {
@@ -116,8 +123,8 @@ func validateEnvironmentReference(name, reference string) error {
 		return errors.New("process.web.environment contains an invalid variable name")
 	}
 	kind, target, ok := strings.Cut(reference, ":")
-	if !ok || (kind != "env" && kind != "secret" && kind != "inherit") || !validEnvironmentName(target) {
-		return errors.New("process.web.environment values must be env:NAME, secret:NAME, or inherit:NAME")
+	if !ok || (kind != "env" && kind != "secret" && kind != "dotenv" && kind != "inherit") || !validEnvironmentName(target) {
+		return errors.New("process.web.environment values must be env:NAME, secret:NAME, dotenv:NAME, or inherit:NAME")
 	}
 	return nil
 }
