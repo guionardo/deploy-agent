@@ -11,11 +11,16 @@ import (
 )
 
 func Activate(setupPath, releaseDir string) error {
-	manifest, err := PreparedManifest(setupPath, releaseDir)
+	setup, err := config.LoadSetupConfig(setupPath)
 	if err != nil {
 		return err
 	}
-	setup, err := config.LoadSetupConfig(setupPath)
+	guard, err := acquireReleaseLock(setupPath, setup.Name)
+	if err != nil {
+		return err
+	}
+	defer guard.Close()
+	manifest, err := PreparedManifest(setupPath, releaseDir)
 	if err != nil {
 		return err
 	}
