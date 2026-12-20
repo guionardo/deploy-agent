@@ -67,7 +67,6 @@ func TestCheckDependenciesFilesystemReadFailure(t *testing.T) {
 	require.Error(t, err)
 }
 
-
 func TestProbeDatabaseSQLite(t *testing.T) {
 	dir := t.TempDir()
 	setupPath := filepath.Join(dir, "setup.toml")
