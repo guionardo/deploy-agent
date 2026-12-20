@@ -26,7 +26,7 @@ const (
 	StateStarting = "starting"
 	StateActive   = "active"
 	StateStopping = "stopping"
-	StateFailed  = "failed"
+	StateFailed   = "failed"
 )
 
 type persistedState struct {
