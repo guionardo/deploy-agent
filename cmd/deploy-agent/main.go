@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"os"
 	"os/signal"
 	"sort"
@@ -105,6 +106,11 @@ func proxyCommand() *cobra.Command {
 		Short: "Serve the lifecycle-aware HTTP proxy",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			resolvedManifest, err := resolveReleaseManifest(manifestPath, releaseDir, cmd.Flags().Changed("manifest"))
+			if err != nil {
+				return err
+			}
+			manifestPath = resolvedManifest
 			manifest, err := config.LoadManifest(manifestPath)
 			if err != nil {
 				return err
@@ -144,7 +150,7 @@ func proxyCommand() *cobra.Command {
 	return command
 }
 func serveCommand() *cobra.Command {
-	var manifestPath, setupPath, listenAddress, backendAddress string
+	var manifestPath, releaseDir, setupPath, listenAddress, backendAddress string
 	var port int
 	var baseEnv []string
 	command := &cobra.Command{
@@ -214,6 +220,7 @@ func serveCommand() *cobra.Command {
 		},
 	}
 	command.Flags().StringVar(&manifestPath, "manifest", "deploy-agent.toml", "application manifest file")
+	command.Flags().StringVar(&releaseDir, "release", "", "prepared release directory containing deploy-agent.toml")
 	command.Flags().StringVar(&setupPath, "setup", "setup.toml", "local setup file")
 	command.Flags().StringVar(&listenAddress, "listen", "127.0.0.1:8080", "proxy listen address")
 	command.Flags().StringVar(&backendAddress, "backend", "", "application readiness and backend URL")
@@ -221,6 +228,16 @@ func serveCommand() *cobra.Command {
 	command.Flags().StringArrayVar(&baseEnv, "env", nil, "explicit base environment entry NAME=VALUE (repeatable)")
 	return command
 }
+func resolveReleaseManifest(manifestPath, releaseDir string, manifestChanged bool) (string, error) {
+	if releaseDir == "" {
+		return manifestPath, nil
+	}
+	if manifestChanged {
+		return "", errors.New("serve: --manifest and --release are mutually exclusive")
+	}
+	return filepath.Join(releaseDir, "deploy-agent.toml"), nil
+}
+
 func newProxy(manifest config.Manifest) *proxy.Proxy {
 	return proxy.NewWithRetry(nil, proxy.RetryPolicy{
 		MaxAttempts: manifest.ProxyRetry.MaxAttempts,
