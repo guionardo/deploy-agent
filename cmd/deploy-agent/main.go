@@ -105,6 +105,9 @@ func proxyCommand() *cobra.Command {
 			errorsCh := make(chan error, 1)
 			go func() { errorsCh <- server.ListenAndServe() }()
 			select {
+			case err := <-monitorErrors:
+				_ = server.Shutdown(context.Background())
+				return err
 			case <-ctx.Done():
 				shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
@@ -155,10 +158,10 @@ func serveCommand() *cobra.Command {
 			go func() { serverErrors <- server.Serve(listener) }()
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
 			defer stop()
-			if err := manager.Reconcile(ctx, manifestPath, setupPath, baseEnv, backendAddress); err != nil {
-				_ = server.Shutdown(context.Background())
-				return err
-			}
+			monitorErrors := make(chan error, 1)
+			go func() {
+				monitorErrors <- manager.Monitor(ctx, manifestPath, setupPath, baseEnv, backendAddress, lifecycle.RestartPolicy{MaxAttempts: 2, Backoff: 100 * time.Millisecond})
+			}()
 			select {
 			case <-ctx.Done():
 				shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
