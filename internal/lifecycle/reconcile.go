@@ -21,6 +21,7 @@ import (
 	"github.com/guionardo/deploy-agent/internal/environment"
 	"github.com/guionardo/deploy-agent/internal/process"
 	"github.com/guionardo/deploy-agent/internal/proxy"
+	runtimeprovider "github.com/guionardo/deploy-agent/internal/runtime"
 )
 
 const (
@@ -116,6 +117,10 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 	if err != nil {
 		return err
 	}
+	command, err := runtimeprovider.Command(manifest)
+	if err != nil {
+		return err
+	}
 	revision := revision(manifest.Command, env)
 
 	m.mu.Lock()
@@ -134,7 +139,7 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 	if err := m.transition(StateStarting, "start_requested", revision); err != nil {
 		return err
 	}
-	candidate, err := process.Start(process.Spec{Command: manifest.Command, Environment: env})
+	candidate, err := process.Start(process.Spec{Command: command, Environment: env})
 	if err != nil {
 		_ = m.transition(StateFailed, "start_failed", revision)
 		return errors.New("start application process")
