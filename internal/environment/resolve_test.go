@@ -61,3 +61,28 @@ API_TOKEN='secret:API_TOKEN'
 	require.NotContains(t, err.Error(), "API_TOKEN=")
 	require.True(t, strings.Contains(err.Error(), "not configured"))
 }
+
+func TestResolveDeclaredDotenv(t *testing.T) {
+	dir := t.TempDir()
+	setupPath := filepath.Join(dir, "setup.toml")
+	manifestPath := filepath.Join(dir, "deploy-agent.toml")
+	require.NoError(t, os.WriteFile(setupPath, []byte("schema-version=1\n[setup]\nname='demo'\n"), 0600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "app.env"), []byte("PORT=8080\nexport MODE=production\nQUOTED=\"hello world\"\n"), 0600))
+	require.NoError(t, os.WriteFile(manifestPath, []byte(`schema-version=1
+[application]
+name='demo'
+[runtime]
+provider='generic'
+[process.web]
+command=['demo-server']
+dotenv=['app.env']
+[process.web.environment]
+PORT='dotenv:PORT'
+MODE='dotenv:MODE'
+QUOTED='dotenv:QUOTED'
+`), 0600))
+
+	values, err := Resolve(manifestPath, setupPath, nil)
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"PORT": "8080", "MODE": "production", "QUOTED": "hello world"}, values)
+}
