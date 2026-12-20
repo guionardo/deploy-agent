@@ -14,11 +14,16 @@ import (
 // Proxy forwards requests to the active backend and supports atomic switching
 // followed by graceful draining.
 type Proxy struct {
-	backend   atomic.Pointer[httputil.ReverseProxy]
+	backend   atomic.Pointer[proxyBackend]
+	previous  atomic.Pointer[proxyBackend]
 	draining  atomic.Bool
 	mu        sync.Mutex
-	inflight  sync.WaitGroup
 	transport http.RoundTripper
+}
+
+type proxyBackend struct {
+	proxy    *httputil.ReverseProxy
+	inflight sync.WaitGroup
 }
 
 // New creates a proxy using transport, or http.DefaultTransport when nil.
@@ -36,7 +41,16 @@ func (p *Proxy) Switch(target *url.URL) error {
 	}
 	backend := httputil.NewSingleHostReverseProxy(target)
 	backend.Transport = p.transport
-	p.backend.Store(backend)
+	next := &proxyBackend{proxy: backend}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.draining.Load() {
+		return errors.New("proxy is draining")
+	}
+	if previous := p.backend.Load(); previous != nil {
+		p.previous.Store(previous)
+	}
+	p.backend.Store(next)
 	return nil
 }
 
@@ -55,10 +69,24 @@ func (p *Proxy) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 		http.Error(writer, "proxy unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	p.inflight.Add(1)
+	backend.inflight.Add(1)
 	p.mu.Unlock()
-	defer p.inflight.Done()
-	backend.ServeHTTP(writer, request)
+	defer backend.inflight.Done()
+	backend.proxy.ServeHTTP(writer, request)
+}
+
+// DrainPrevious waits for requests accepted by the backend replaced by the
+// most recent Switch call.
+func (p *Proxy) DrainPrevious(ctx context.Context) error {
+	previous := p.previous.Load()
+	if previous == nil {
+		return nil
+	}
+	if err := waitBackend(ctx, &previous.inflight); err != nil {
+		return err
+	}
+	p.previous.CompareAndSwap(previous, nil)
+	return nil
 }
 
 // Drain rejects new requests and waits for accepted requests to finish.
@@ -66,9 +94,20 @@ func (p *Proxy) Drain(ctx context.Context) error {
 	p.mu.Lock()
 	p.draining.Store(true)
 	p.mu.Unlock()
+	if err := p.DrainPrevious(ctx); err != nil {
+		return err
+	}
+	backend := p.backend.Load()
+	if backend == nil {
+		return nil
+	}
+	return waitBackend(ctx, &backend.inflight)
+}
+
+func waitBackend(ctx context.Context, inflight *sync.WaitGroup) error {
 	done := make(chan struct{})
 	go func() {
-		p.inflight.Wait()
+		inflight.Wait()
 		close(done)
 	}()
 	select {
