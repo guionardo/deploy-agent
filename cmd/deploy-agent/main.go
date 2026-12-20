@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/guionardo/deploy-agent/internal/config"
+	"github.com/guionardo/deploy-agent/internal/lifecycle"
 	"github.com/guionardo/deploy-agent/internal/proxy"
 	"github.com/guionardo/deploy-agent/internal/release"
 	"github.com/guionardo/deploy-agent/internal/setupstore"
@@ -49,6 +51,7 @@ func rootCommand() *cobra.Command {
 	root.AddCommand(validate)
 	root.AddCommand(environmentCommand(), secretCommand())
 	root.AddCommand(proxyCommand())
+	root.AddCommand(serveCommand())
 	for _, name := range []string{"status", "reconcile"} {
 		var local, artifact string
 		cmd := &cobra.Command{
@@ -92,11 +95,7 @@ func proxyCommand() *cobra.Command {
 				return errors.New("proxy: --backend must be an absolute URL without credentials")
 			}
 			server := &http.Server{Addr: listenAddress}
-			forwarder := proxy.NewWithRetry(nil, proxy.RetryPolicy{
-				MaxAttempts: manifest.ProxyRetry.MaxAttempts,
-				Backoff:     time.Duration(manifest.ProxyRetry.BackoffMS) * time.Millisecond,
-				MaxBackoff:  time.Duration(manifest.ProxyRetry.MaxBackoffMS) * time.Millisecond,
-			})
+			forwarder := newProxy(manifest)
 			if err := forwarder.Switch(backend); err != nil {
 				return err
 			}
@@ -124,6 +123,73 @@ func proxyCommand() *cobra.Command {
 	command.Flags().StringVar(&backendAddress, "backend", "", "backend URL")
 	_ = command.MarkFlagRequired("backend")
 	return command
+}
+func serveCommand() *cobra.Command {
+	var manifestPath, setupPath, listenAddress, backendAddress string
+	var baseEnv []string
+	command := &cobra.Command{
+		Use:   "serve",
+		Short: "Run the application with lifecycle-aware proxying",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			manifest, err := config.LoadManifest(manifestPath)
+			if err != nil {
+				return err
+			}
+			backend, err := url.Parse(backendAddress)
+			if err != nil || backend.Scheme == "" || backend.Host == "" || backend.User != nil {
+				return errors.New("serve: --backend must be an absolute URL without credentials")
+			}
+			manager, err := lifecycle.New(setupPath)
+			if err != nil {
+				return err
+			}
+			forwarder := newProxy(manifest)
+			manager.AttachProxy(forwarder)
+			listener, err := net.Listen("tcp", listenAddress)
+			if err != nil {
+				return err
+			}
+			server := &http.Server{Handler: forwarder}
+			serverErrors := make(chan error, 1)
+			go func() { serverErrors <- server.Serve(listener) }()
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
+			defer stop()
+			if err := manager.Reconcile(ctx, manifestPath, setupPath, baseEnv, backendAddress); err != nil {
+				_ = server.Shutdown(context.Background())
+				return err
+			}
+			select {
+			case <-ctx.Done():
+				shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				_ = manager.Stop(shutdown)
+				_ = server.Shutdown(shutdown)
+				return nil
+			case err := <-serverErrors:
+				_ = manager.Stop(context.Background())
+				if errors.Is(err, http.ErrServerClosed) {
+					return nil
+				}
+				return err
+			}
+		},
+	}
+	command.Flags().StringVar(&manifestPath, "manifest", "deploy-agent.toml", "application manifest file")
+	command.Flags().StringVar(&setupPath, "setup", "setup.toml", "local setup file")
+	command.Flags().StringVar(&listenAddress, "listen", "127.0.0.1:8080", "proxy listen address")
+	command.Flags().StringVar(&backendAddress, "backend", "", "application readiness and backend URL")
+	command.Flags().StringArrayVar(&baseEnv, "env", nil, "explicit base environment entry NAME=VALUE (repeatable)")
+	_ = command.MarkFlagRequired("backend")
+	return command
+}
+
+func newProxy(manifest config.Manifest) *proxy.Proxy {
+	return proxy.NewWithRetry(nil, proxy.RetryPolicy{
+		MaxAttempts: manifest.ProxyRetry.MaxAttempts,
+		Backoff:     time.Duration(manifest.ProxyRetry.BackoffMS) * time.Millisecond,
+		MaxBackoff:  time.Duration(manifest.ProxyRetry.MaxBackoffMS) * time.Millisecond,
+	})
 }
 func environmentCommand() *cobra.Command {
 	var setup string
