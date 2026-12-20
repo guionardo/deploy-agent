@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -107,4 +108,18 @@ func TestSetupValuesAndSecrets(t *testing.T) {
 	cmd = rootCommand()
 	cmd.SetArgs([]string{"secret", "unset", "API_TOKEN"})
 	require.NoError(t, cmd.Execute())
+}
+
+func TestResolveReleaseManifest(t *testing.T) {
+	require.Equal(t, "deploy-agent.toml", mustResolveManifest(t, "deploy-agent.toml", "", false))
+	require.Equal(t, filepath.Join("release", "deploy-agent.toml"), mustResolveManifest(t, "deploy-agent.toml", "release", false))
+	_, err := resolveReleaseManifest("deploy-agent.toml", "release", true)
+	require.ErrorContains(t, err, "mutually exclusive")
+}
+
+func mustResolveManifest(t *testing.T, manifestPath, releaseDir string, changed bool) string {
+	t.Helper()
+	value, err := resolveReleaseManifest(manifestPath, releaseDir, changed)
+	require.NoError(t, err)
+	return value
 }
