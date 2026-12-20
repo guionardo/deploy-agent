@@ -67,11 +67,12 @@ type ProcessRestart struct {
 }
 
 type DependencyCheck struct {
-	Kind      string
-	Engine    string
-	Policy    string
-	TimeoutMS int `toml:"timeout-ms"`
-	Access    []string
+	Kind         string
+	Engine       string
+	Policy       string
+	TimeoutMS    int `toml:"timeout-ms"`
+	Access       []string
+	MinFreeBytes uint64 `toml:"min-free-bytes"`
 }
 
 type DependencyTarget struct {
@@ -266,6 +267,9 @@ func validateDependencyChecks(values map[string]DependencyCheck) (map[string]Dep
 			}
 		} else if len(check.Access) != 0 {
 			return nil, fmt.Errorf("manifest: dependency %q %s does not support access", name, check.Kind)
+		}
+		if check.Kind != "filesystem" && check.MinFreeBytes != 0 {
+			return nil, fmt.Errorf("manifest: dependency %q min-free-bytes is only valid for filesystem checks", name)
 		}
 		result[name] = check
 	}

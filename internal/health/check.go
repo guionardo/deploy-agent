@@ -70,7 +70,7 @@ func probe(ctx context.Context, check config.DependencyCheck, target config.Depe
 	case "tcp":
 		return probeTCP(ctx, target.Target)
 	case "filesystem":
-		return probeFilesystem(ctx, target.Target, check.Access)
+		return probeFilesystem(ctx, target.Target, check.Access, check.MinFreeBytes)
 	case "database":
 		return probeDatabase(ctx, check.Engine, target.Connection, setupPath)
 	default:
@@ -110,13 +110,22 @@ func probeTCP(ctx context.Context, target string) error {
 	return conn.Close()
 }
 
-func probeFilesystem(ctx context.Context, target string, access []string) error {
+func probeFilesystem(ctx context.Context, target string, access []string, minFreeBytes uint64) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	info, err := os.Stat(target)
 	if err != nil {
 		return err
+	}
+	if minFreeBytes > 0 {
+		freeBytes, err := availableSpace(target)
+		if err != nil {
+			return err
+		}
+		if freeBytes < minFreeBytes {
+			return fmt.Errorf("filesystem has %d free bytes, requires %d", freeBytes, minFreeBytes)
+		}
 	}
 	for _, permission := range access {
 		if err := ctx.Err(); err != nil {
