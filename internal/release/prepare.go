@@ -51,8 +51,14 @@ func Prepare(setupPath string) (string, error) {
 	}
 	defer guard.Close()
 	destination := filepath.Join(releases, pin)
-	if _, err := os.Lstat(destination); err == nil {
-		return "", errors.New("release is already prepared")
+	if info, err := os.Lstat(destination); err == nil {
+		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return "", errors.New("release is already prepared but invalid")
+		}
+		if _, err := PreparedManifest(setupPath, destination); err != nil {
+			return "", fmt.Errorf("release is already prepared but invalid: %w", err)
+		}
+		return destination, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}

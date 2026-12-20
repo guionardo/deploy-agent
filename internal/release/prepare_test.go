@@ -16,6 +16,7 @@ import (
 func TestPrepareExtractsVerifiedArchive(t *testing.T) {
 	dir := t.TempDir()
 	archive := []zipEntry{
+		{name: "deploy-agent.toml", data: "schema-version=1\n", mode: 0600},
 		{name: "app/main.py", data: "print('ok')", mode: 0600},
 		{name: "app/bin/run", data: "#!/bin/sh", mode: 0700},
 	}
@@ -30,6 +31,10 @@ func TestPrepareExtractsVerifiedArchive(t *testing.T) {
 	info, err := os.Stat(filepath.Join(destination, "app", "bin", "run"))
 	require.NoError(t, err)
 	require.True(t, info.Mode().IsRegular())
+
+	retry, err := Prepare(setup)
+	require.NoError(t, err)
+	require.Equal(t, destination, retry)
 }
 
 func TestPrepareRejectsUnsafeArchiveEntry(t *testing.T) {
