@@ -114,6 +114,7 @@ func TestResolveReleaseManifest(t *testing.T) {
 	require.Equal(t, "deploy-agent.toml", mustResolveManifest(t, "deploy-agent.toml", "", "setup.toml", false))
 	dir := t.TempDir()
 	setup := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(setup, []byte("schema-version=1\n[setup]\nname='demo'\n"), 0600))
 	releaseDir := filepath.Join(dir, ".deploy-agent", "demo", "releases", "digest")
 	require.NoError(t, os.MkdirAll(releaseDir, 0700))
 	require.NoError(t, os.WriteFile(filepath.Join(releaseDir, "deploy-agent.toml"), []byte("schema-version=1\\n"), 0600))
