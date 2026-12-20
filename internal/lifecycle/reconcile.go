@@ -52,6 +52,12 @@ type Manager struct {
 	state     persistedState
 }
 
+// RestartPolicy limits automatic restarts after an unexpected process exit.
+type RestartPolicy struct {
+	MaxAttempts int
+	Backoff     time.Duration
+}
+
 // New creates a manager rooted beside setupPath.
 func New(setupPath string) (*Manager, error) {
 	setup, err := config.LoadSetupConfig(setupPath)
@@ -156,6 +162,46 @@ func (m *Manager) Stop(ctx context.Context) error {
 	}
 	m.current = nil
 	return m.transition(StateIdle, "process_idle", "")
+}
+
+// Monitor reconciles and keeps the process running until the context is
+// cancelled or the restart budget is exhausted.
+func (m *Manager) Monitor(ctx context.Context, manifestPath, setupPath string, baseEnv []string, healthURL string, policy RestartPolicy) error {
+	attempts := 0
+	for {
+		if err := m.Reconcile(ctx, manifestPath, setupPath, baseEnv, healthURL); err != nil {
+			return err
+		}
+		m.mu.Lock()
+		current := m.current
+		m.mu.Unlock()
+		select {
+		case <-current.Done():
+			_ = current.Wait()
+			m.mu.Lock()
+			m.current = nil
+			_ = m.transition(StateFailed, "process_crashed", m.state.Revision)
+			m.mu.Unlock()
+			attempts++
+			if attempts > policy.MaxAttempts {
+				return errors.New("restart policy exhausted")
+			}
+			if policy.Backoff > 0 {
+				timer := time.NewTimer(policy.Backoff)
+				select {
+				case <-timer.C:
+				case <-ctx.Done():
+					if !timer.Stop() {
+						<-timer.C
+					}
+					return ctx.Err()
+				}
+			}
+		case <-ctx.Done():
+			_ = m.Stop(context.Background())
+			return ctx.Err()
+		}
+	}
 }
 
 func (m *Manager) loadState() error {
