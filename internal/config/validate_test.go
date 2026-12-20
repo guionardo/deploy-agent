@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -168,6 +169,25 @@ func TestLoadSetupObservabilityRejectsRemoteHTTP(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "setup.toml")
 	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[setup]\nname='demo'\n[observability]\nendpoint='http://collector.example/v1/logs'\n"), 0600))
+
+	_, err := LoadSetupConfig(path)
+	require.ErrorContains(t, err, "must use HTTPS")
+}
+
+func TestLoadSetupSourceURL(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[source]\nsha256='"+strings.Repeat("a", 64)+"'\nurl='https://releases.example.test/app.zip'\n[setup]\nname='demo'\n"), 0600))
+
+	loaded, err := LoadSetupConfig(path)
+	require.NoError(t, err)
+	require.Equal(t, "https://releases.example.test/app.zip", loaded.SourceURL)
+}
+
+func TestLoadSetupSourceURLRejectsRemoteHTTP(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[source]\nsha256='"+strings.Repeat("a", 64)+"'\nurl='http://releases.example.test/app.zip'\n[setup]\nname='demo'\n"), 0600))
 
 	_, err := LoadSetupConfig(path)
 	require.ErrorContains(t, err, "must use HTTPS")

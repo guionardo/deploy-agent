@@ -59,7 +59,19 @@ func rootCommand() *cobra.Command {
 			Args: cobra.NoArgs,
 			RunE: func(cmd *cobra.Command, _ []string) error {
 				if name == "reconcile" && artifact == "" {
-					return errors.New("--artifact is required")
+					localSetup, err := config.LoadSetupConfig(local)
+					if err != nil {
+						return err
+					}
+					if localSetup.SourceURL == "" {
+						return errors.New("--artifact is required unless setup.source.url is configured")
+					}
+					state, err := release.Fetch(cmd.Context(), local, localSetup.SourceURL)
+					if err != nil {
+						return err
+					}
+					cmd.Println(state)
+					return nil
 				}
 				state, err := release.Check(local, artifact)
 				if err != nil {
@@ -72,7 +84,7 @@ func rootCommand() *cobra.Command {
 		cmd.Flags().StringVar(&local, "setup", "setup.toml", "local setup file")
 		if name == "reconcile" {
 			cmd.Short = "Verify and stage a pinned local artifact without activating it"
-			cmd.Flags().StringVar(&artifact, "artifact", "", "local artifact file")
+			cmd.Flags().StringVar(&artifact, "artifact", "", "local artifact file; omit when setup.source.url is configured")
 		}
 		root.AddCommand(cmd)
 	}
