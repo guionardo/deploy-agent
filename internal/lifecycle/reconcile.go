@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -19,6 +20,7 @@ import (
 	"github.com/guionardo/deploy-agent/internal/config"
 	"github.com/guionardo/deploy-agent/internal/environment"
 	"github.com/guionardo/deploy-agent/internal/process"
+	"github.com/guionardo/deploy-agent/internal/proxy"
 )
 
 const (
@@ -50,6 +52,15 @@ type Manager struct {
 	eventPath string
 	current   *process.Instance
 	state     persistedState
+	proxy     *proxy.Proxy
+}
+
+// AttachProxy makes successful reconciliations switch traffic to the ready
+// candidate before the previous process is stopped.
+func (m *Manager) AttachProxy(value *proxy.Proxy) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.proxy = value
 }
 
 // RestartPolicy limits automatic restarts after an unexpected process exit.
@@ -135,6 +146,24 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 			return errors.New("application readiness failed")
 		}
 	}
+	if m.proxy != nil {
+		target, err := proxyTarget(healthURL)
+		if err != nil {
+			_ = candidate.Stop(context.Background())
+			_ = m.transition(StateFailed, "proxy_target_invalid", revision)
+			return errors.New("proxy backend unavailable")
+		}
+		if err := m.proxy.Switch(target); err != nil {
+			_ = candidate.Stop(context.Background())
+			_ = m.transition(StateFailed, "proxy_switch_failed", revision)
+			return errors.New("switch proxy backend")
+		}
+		if err := m.proxy.DrainPrevious(ctx); err != nil {
+			_ = candidate.Stop(context.Background())
+			_ = m.transition(StateFailed, "proxy_drain_failed", revision)
+			return errors.New("drain previous proxy backend")
+		}
+	}
 	if m.current != nil {
 		if err := m.current.Stop(ctx); err != nil {
 			_ = candidate.Stop(context.Background())
@@ -144,6 +173,14 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 	}
 	m.current = candidate
 	return m.transition(StateActive, "process_active", revision)
+}
+
+func proxyTarget(healthURL string) (*url.URL, error) {
+	target, err := url.Parse(healthURL)
+	if err != nil || target.Scheme == "" || target.Host == "" || target.User != nil {
+		return nil, errors.New("invalid proxy target")
+	}
+	return &url.URL{Scheme: target.Scheme, Host: target.Host}, nil
 }
 
 // Stop stops the active process and persists the idle state.
