@@ -35,7 +35,9 @@ func TestStage(t *testing.T) {
 	require.NoFileExists(t, target)
 	entries, err := os.ReadDir(cache)
 	require.NoError(t, err)
-	require.Empty(t, entries)
+	require.Len(t, entries, 2)
+	require.FileExists(t, filepath.Join(cache, "staging.lock"))
+	require.FileExists(t, target+".json")
 
 	write(filepath.Join(cache, ".partial-interrupted"), "rel")
 	write(src, "release")

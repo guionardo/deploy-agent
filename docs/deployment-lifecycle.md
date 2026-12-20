@@ -4,9 +4,20 @@
 
 The first reconciliation step uses the local SHA-256 pin as persistent desired state. Each invocation derives observed state by checking the corresponding file in `.deploy-agent/`. Status is read-only. Both `missing` and `staged` are successful observations. A corrupt file causes an error and requires operator investigation.
 
-Reconciliation copies a regular local file to a unique temporary file, verifies its digest, syncs and closes it, then publishes by hard link without replacing an existing artifact. This requires a filesystem supporting hard links. A retry verifies the published file even if the original source disappeared. Interrupted copies are ignored and retried from scratch. Orphaned temporary files and old digests may consume space until manually cleaned up with the agent stopped.
+Reconciliation takes an exclusive OS lock on `.deploy-agent/staging.lock` for this setup. The OS releases the lock on process exit. Keep the lock file in place. Use a private local filesystem supporting locks and hard links.
 
-This step covers part of REQ-007 and REQ-008. Extraction, publisher authentication, activation, the durable phase journal and automated retention remain future work. Staging leaves application data untouched.
+Each digest has a versioned checkpoint in `.deploy-agent/<digest>.json`. The agent syncs a temporary file and renames it over the previous checkpoint. Transition logs on stderr carry the digest, attempt ID and phases. Neither checkpoints nor transition logs contain the source path or file contents.
+
+| Last phase | Behavior on the next reconcile |
+|---|---|
+| `copying` | Discard only this attempt's incomplete temporary copy and retry from the source. |
+| `ready` | Recheck the synced copy and publish it by hard link without replacing an existing artifact. A missing copy requires the source again. |
+| `staged` | Verify the published bytes. If missing, start a new attempt. |
+| `failed` | Retry a failed copy with a new attempt ID. |
+
+An already published artifact takes precedence after successful verification, including after a crash before the final checkpoint or an upgrade from an older cache. A corrupt published artifact, corrupt ready copy or invalid checkpoint stops reconciliation for investigation. Status only checks the published bytes. Old digests and unreferenced temporary files require manual cleanup while the agent is stopped.
+
+This covers process interruption during local staging for REQ-007 and REQ-008. Power-loss durability, full transition history, extraction, publisher authentication, activation and automated retention remain future work. Staging leaves application data untouched.
 
 ## Proposed full lifecycle
 
