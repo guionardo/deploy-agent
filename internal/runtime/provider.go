@@ -29,7 +29,6 @@ func Command(manifest config.Manifest) ([]string, error) {
 	}
 }
 
-
 // Validate checks that the resolved executable is available before process start.
 func Validate(command []string) error {
 	if len(command) == 0 || strings.TrimSpace(command[0]) == "" {
