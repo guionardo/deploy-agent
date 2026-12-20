@@ -33,9 +33,9 @@ Each enabled check has a deadline and an explicit policy. A required check must 
 
 For `runtime.provider = "python-uv"`, a command that does not start with
 `uv` is executed as `uv run <command>`. Commands already starting with `uv`
-are preserved as declared. The supervised process starts in the directory
-containing `setup.toml`, so provider-native files such as `pyproject.toml` are
-resolved relative to the setup.
+are preserved as declared. The supervised process starts in the directory containing the application
+manifest, so provider-native files such as `pyproject.toml` are resolved
+relative to the prepared release.
 
 The universal application manifest is `deploy-agent.toml`. It is the canonical, runtime-agnostic description of portable deployment intent: source identity, runtime provider, build/prepare steps, process command, health checks, proxy intent, and migration policy. It must not contain machine-local credentials.
 
