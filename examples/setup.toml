@@ -10,6 +10,16 @@ retain-releases = 3
 # [source]
 # provider = "http"
 # sha256 = "<trusted-64-character-hex-digest>"
+
+# Or a Gitea Release asset, including a self-hosted endpoint.
+# [source]
+# provider = "gitea-release"
+# endpoint = "https://gitea.example.test"
+# repository = "owner/repository"
+# release = "latest"
+# asset = "demo.zip"
+# token = "secret:GITEA_TOKEN"
+# sha256 = "<trusted-64-character-hex-digest>"
 # url = "https://releases.example.test/demo.zip"
 
 # Or a public GitHub Release asset, still pinned by the local digest.
