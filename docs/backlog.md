@@ -100,3 +100,30 @@ The Python/`uv` provider currently requires `uv` to be installed by the operator
 - Whether network access, proxy configuration, and offline installation are supported.
 - How upgrades, rollback, permissions, and uninstall behavior are handled.
 - Whether failure blocks deployment or leaves the existing release active.
+
+## Fast Go CI tooling with VXC
+
+Status: Proposed
+
+The project can evaluate [VXC](https://vxc.versatile.sh/) as an optimized Go
+linting and test-selection tool. The current workflow does not run
+`golangci-lint`, so `vxlint` should be treated as a quality and feedback
+improvement rather than an immediate replacement for an existing slow step.
+
+### Adoption constraints
+
+- Keep `go vet`, `go test -race ./...`, and the Windows job as authoritative
+  checks.
+- Pilot `vxlint` on Linux first, with macOS evaluation only if the runner and
+  release support are stable; VXC currently has no Windows release.
+- Consider `vxtest` only as an optional fast PR feedback path while it remains
+  in preview; it must not replace the full test matrix.
+- Pin the tool or official Action to an immutable version and preserve
+  checksum verification.
+
+### Qualification
+
+Compare findings against the repository's existing checks, measure cold and
+warm CI durations on all supported runners, verify cache behavior, and confirm
+that a deliberately introduced lint or test failure is still reported before
+making VXC a required gate.
