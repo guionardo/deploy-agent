@@ -26,6 +26,10 @@ provides repository downloads and tags rather than a release resource. See
 [ADR-0019](adr/0019-bitbucket-source-modes.md); do not map an unversioned
 download collection to the `latest` release selector.
 
+Azure DevOps also requires a separate source-mode decision: pipeline Releases
+describe deployment executions, while Azure Repos and Azure Artifacts provide
+the bytes to acquire. See [ADR-0020](adr/0020-azure-devops-source-modes.md).
+
 ## Observability Collector managed by Deploy Agent
 
 Status: External endpoint implemented; managed Collector proposed
