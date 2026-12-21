@@ -63,10 +63,15 @@ func rootCommand() *cobra.Command {
 					if err != nil {
 						return err
 					}
-					if localSetup.SourceURL == "" {
-						return errors.New("--artifact is required unless setup.source.url is configured")
+					if localSetup.SourceURL == "" && localSetup.SourceProvider != "github-release" {
+						return errors.New("--artifact is required unless a source provider is configured")
 					}
-					state, err := release.Fetch(cmd.Context(), local, localSetup.SourceURL)
+					var state string
+					if localSetup.SourceProvider == "github-release" {
+						state, err = release.FetchGitHub(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
+					} else {
+						state, err = release.Fetch(cmd.Context(), local, localSetup.SourceURL)
+					}
 					if err != nil {
 						return err
 					}

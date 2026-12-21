@@ -82,7 +82,14 @@ type DependencyTarget struct {
 }
 
 type installation struct {
-	Source        *struct{ SHA256, URL string }
+	Source *struct {
+		SHA256     string
+		URL        string
+		Provider   string
+		Repository string
+		Release    string
+		Asset      string
+	}
 	SchemaVersion int `toml:"schema-version"`
 	Setup         struct{ Name string }
 	Secrets       struct {
@@ -105,6 +112,10 @@ type Setup struct {
 	Name           string
 	SourceSHA256   string
 	SourceURL      string
+	SourceProvider string
+	SourceRepo     string
+	SourceRelease  string
+	SourceAsset    string
 	RetainReleases int
 	SecretStore    SecretStore
 	Observability  Observability
@@ -394,6 +405,14 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	if local.Source == nil {
 		return setup, nil
 	}
+	if strings.TrimSpace(local.Source.URL) == "" && strings.TrimSpace(local.Source.Provider) == "" && strings.TrimSpace(local.Source.Repository) == "" && strings.TrimSpace(local.Source.Release) == "" && strings.TrimSpace(local.Source.Asset) == "" {
+		digest, err := hex.DecodeString(local.Source.SHA256)
+		if err != nil || len(digest) != sha256.Size {
+			return Setup{}, errors.New("setup: source.sha256 requires 64 hexadecimal digits")
+		}
+		setup.SourceSHA256 = hex.EncodeToString(digest)
+		return setup, nil
+	}
 	if sourceURL := strings.TrimSpace(local.Source.URL); sourceURL != "" {
 		parsed, err := url.Parse(sourceURL)
 		if err != nil || parsed.User != nil || parsed.Host == "" || parsed.Path == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
@@ -403,6 +422,31 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 			return Setup{}, errors.New("setup: source.url must use HTTPS unless it targets loopback")
 		}
 		setup.SourceURL = sourceURL
+	}
+	provider := strings.TrimSpace(local.Source.Provider)
+	if provider == "" {
+		provider = "http"
+		if strings.TrimSpace(local.Source.Repository) != "" {
+			provider = "github-release"
+		}
+	}
+	if provider != "http" && provider != "github-release" {
+		return Setup{}, errors.New("setup: source.provider must be http or github-release")
+	}
+	setup.SourceProvider = provider
+	setup.SourceRepo = strings.TrimSpace(local.Source.Repository)
+	setup.SourceRelease = strings.TrimSpace(local.Source.Release)
+	setup.SourceAsset = strings.TrimSpace(local.Source.Asset)
+	if provider == "github-release" {
+		parts := strings.Split(setup.SourceRepo, "/")
+		if len(parts) != 2 || parts[0] == "" || parts[1] == "" || setup.SourceAsset == "" {
+			return Setup{}, errors.New("setup: github-release requires source.repository owner/name and source.asset")
+		}
+		if setup.SourceRelease == "" {
+			setup.SourceRelease = "latest"
+		}
+	} else if setup.SourceURL == "" {
+		return Setup{}, errors.New("setup: http source requires source.url")
 	}
 	digest, err := hex.DecodeString(local.Source.SHA256)
 	if err != nil || len(digest) != sha256.Size {
