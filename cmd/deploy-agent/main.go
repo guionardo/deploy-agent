@@ -54,24 +54,42 @@ func rootCommand() *cobra.Command {
 	root.AddCommand(serveCommand(), prepareCommand(), releaseCommand(), fetchCommand())
 	for _, name := range []string{"status", "reconcile"} {
 		var local, artifact string
+		var watch bool
+		var interval time.Duration
 		cmd := &cobra.Command{
 			Use: name, Short: "Check whether the pinned artifact is staged",
 			Args: cobra.NoArgs,
 			RunE: func(cmd *cobra.Command, _ []string) error {
-				if name == "reconcile" && artifact == "" {
-					localSetup, err := config.LoadSetupConfig(local)
-					if err != nil {
-						return err
+				if name == "reconcile" {
+					if watch && artifact != "" {
+						return errors.New("--watch cannot be combined with --artifact")
 					}
-					if localSetup.SourceURL == "" && localSetup.SourceProvider == "" {
-						return errors.New("--artifact is required unless a source provider is configured")
+					if watch && interval < time.Second {
+						return errors.New("--interval must be at least 1s")
 					}
-					state, err := release.FetchConfigured(cmd.Context(), local)
-					if err != nil {
-						return err
+					for {
+						state, err := reconcileOnce(cmd, local, artifact)
+						if err != nil {
+							if !watch {
+								return err
+							}
+							fmt.Fprintf(cmd.ErrOrStderr(), "reconcile: %v\n", err)
+						} else {
+							cmd.Println(state)
+						}
+						if !watch {
+							return nil
+						}
+						timer := time.NewTimer(interval)
+						select {
+						case <-cmd.Context().Done():
+							if !timer.Stop() {
+								<-timer.C
+							}
+							return nil
+						case <-timer.C:
+						}
 					}
-					cmd.Println(state)
-					return nil
 				}
 				state, err := release.Check(local, artifact)
 				if err != nil {
@@ -85,10 +103,26 @@ func rootCommand() *cobra.Command {
 		if name == "reconcile" {
 			cmd.Short = "Verify and stage a pinned local artifact without activating it"
 			cmd.Flags().StringVar(&artifact, "artifact", "", "local artifact file; omit when setup.source.url is configured")
+			cmd.Flags().BoolVar(&watch, "watch", false, "repeat configured-source reconciliation until interrupted")
+			cmd.Flags().DurationVar(&interval, "interval", 5*time.Minute, "delay between --watch reconciliations")
 		}
 		root.AddCommand(cmd)
 	}
 	return root
+}
+
+func reconcileOnce(cmd *cobra.Command, setupPath, artifact string) (string, error) {
+	if artifact != "" {
+		return release.Check(setupPath, artifact)
+	}
+	localSetup, err := config.LoadSetupConfig(setupPath)
+	if err != nil {
+		return "", err
+	}
+	if localSetup.SourceURL == "" && localSetup.SourceProvider == "" {
+		return "", errors.New("--artifact is required unless a source provider is configured")
+	}
+	return release.FetchConfigured(cmd.Context(), setupPath)
 }
 
 func fetchCommand() *cobra.Command {

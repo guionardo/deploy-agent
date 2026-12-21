@@ -2,12 +2,14 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guionardo/deploy-agent/internal/release"
 	"github.com/stretchr/testify/require"
@@ -46,6 +48,26 @@ func TestReconcileUsesConfiguredSourceURL(t *testing.T) {
 	var output bytes.Buffer
 	cmd.SetOut(&output)
 	cmd.SetArgs([]string{"reconcile"})
+	require.NoError(t, cmd.Execute())
+	require.Equal(t, "staged "+pin+"\n", output.String())
+}
+
+func TestReconcileWatchStopsOnContextCancellation(t *testing.T) {
+	t.Chdir(t.TempDir())
+	const pin = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+	ctx, cancel := context.WithCancel(context.Background())
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("abc"))
+		time.AfterFunc(20*time.Millisecond, cancel)
+	}))
+	defer server.Close()
+	require.NoError(t, os.WriteFile("setup.toml", []byte("schema-version=1\n[source]\nsha256='"+pin+"'\nurl='"+server.URL+"/artifact'\n[setup]\nname='demo'"), 0600))
+
+	cmd := rootCommand()
+	var output bytes.Buffer
+	cmd.SetOut(&output)
+	cmd.SetContext(ctx)
+	cmd.SetArgs([]string{"reconcile", "--watch", "--interval", "1s"})
 	require.NoError(t, cmd.Execute())
 	require.Equal(t, "staged "+pin+"\n", output.String())
 }
