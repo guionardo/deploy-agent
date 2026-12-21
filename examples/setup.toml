@@ -17,6 +17,7 @@ retain-releases = 3
 # repository = "owner/repository"
 # release = "latest"
 # asset = "demo.zip"
+# token = "secret:GITHUB_TOKEN"
 # sha256 = "<trusted-64-character-hex-digest>"
 
 [observability]

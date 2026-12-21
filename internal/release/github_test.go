@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guionardo/deploy-agent/internal/setupstore"
 	"github.com/stretchr/testify/require"
 )
 
@@ -21,9 +22,14 @@ func TestFetchGitHubResolvesPinnedAsset(t *testing.T) {
 	body := []byte("github artifact")
 	hash := sha256.Sum256(body)
 	pin := hex.EncodeToString(hash[:])
-	require.NoError(t, os.WriteFile(setup, []byte("schema-version=1\n[source]\nprovider='github-release'\nrepository='owner/repo'\nrelease='latest'\nasset='app.zip'\nsha256='"+pin+"'\n[setup]\nname='demo'\n"), 0600))
+	require.NoError(t, os.WriteFile(setup, []byte("schema-version=1\n[source]\nprovider='github-release'\nrepository='owner/repo'\nrelease='latest'\nasset='app.zip'\ntoken='secret:GITHUB_TOKEN'\nsha256='"+pin+"'\n[setup]\nname='demo'\n"), 0600))
+	require.NoError(t, setupstore.SecretSet(setup, "GITHUB_TOKEN", "test-token"))
 	var server *httptest.Server
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer test-token" {
+			http.Error(w, "missing token", http.StatusUnauthorized)
+			return
+		}
 		switch r.URL.Path {
 		case "/repos/owner/repo/releases/latest":
 			_ = json.NewEncoder(w).Encode(map[string]any{"tag_name": "v1.2.3", "assets": []map[string]string{{"name": "app.zip", "browser_download_url": server.URL + "/download/app.zip", "digest": "sha256:" + pin}}})
