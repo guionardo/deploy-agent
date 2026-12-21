@@ -33,3 +33,4 @@ Implementation must read relevant ADRs first. This foundation establishes one AD
 | [0018](0018-release-source-providers.md) | Release source providers | Proposed |
 | [0019](0019-bitbucket-source-modes.md) | Bitbucket source modes | Proposed |
 | [0020](0020-azure-devops-source-modes.md) | Azure DevOps source modes | Proposed |
+| [0021](0021-polling-and-digest-trust.md) | Polling and digest trust | Proposed |
