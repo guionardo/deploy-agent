@@ -82,7 +82,7 @@ type DependencyTarget struct {
 }
 
 type installation struct {
-	Source        *struct{ SHA256 string }
+	Source        *struct{ SHA256, URL string }
 	SchemaVersion int `toml:"schema-version"`
 	Setup         struct{ Name string }
 	Secrets       struct {
@@ -104,6 +104,7 @@ type installation struct {
 type Setup struct {
 	Name           string
 	SourceSHA256   string
+	SourceURL      string
 	RetainReleases int
 	SecretStore    SecretStore
 	Observability  Observability
@@ -392,6 +393,16 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	}
 	if local.Source == nil {
 		return setup, nil
+	}
+	if sourceURL := strings.TrimSpace(local.Source.URL); sourceURL != "" {
+		parsed, err := url.Parse(sourceURL)
+		if err != nil || parsed.User != nil || parsed.Host == "" || parsed.Path == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+			return Setup{}, errors.New("setup: source.url must be an absolute HTTP(S) URL without credentials")
+		}
+		if parsed.Scheme == "http" && !loopbackHost(parsed.Hostname()) {
+			return Setup{}, errors.New("setup: source.url must use HTTPS unless it targets loopback")
+		}
+		setup.SourceURL = sourceURL
 	}
 	digest, err := hex.DecodeString(local.Source.SHA256)
 	if err != nil || len(digest) != sha256.Size {

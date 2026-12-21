@@ -6,6 +6,11 @@ name = "demo"
 [update]
 retain-releases = 3
 
+# Optional explicit source used by `deploy-agent reconcile` when --artifact is omitted.
+# [source]
+# sha256 = "<trusted-64-character-hex-digest>"
+# url = "https://releases.example.test/demo.zip"
+
 [observability]
 # Optional OTLP/HTTP endpoint for sanitized lifecycle events.
 endpoint = "http://127.0.0.1:4318/v1/logs"

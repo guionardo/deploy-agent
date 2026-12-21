@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,6 +33,21 @@ func TestReconcile(t *testing.T) {
 		require.NoError(t, cmd.Execute())
 		require.Equal(t, tc.want+" "+pin+"\n", output.String())
 	}
+}
+
+func TestReconcileUsesConfiguredSourceURL(t *testing.T) {
+	t.Chdir(t.TempDir())
+	const pin = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("abc")) }))
+	defer server.Close()
+	require.NoError(t, os.WriteFile("setup.toml", []byte("schema-version=1\n[source]\nsha256='"+pin+"'\nurl='"+server.URL+"/artifact'\n[setup]\nname='demo'"), 0600))
+
+	cmd := rootCommand()
+	var output bytes.Buffer
+	cmd.SetOut(&output)
+	cmd.SetArgs([]string{"reconcile"})
+	require.NoError(t, cmd.Execute())
+	require.Equal(t, "staged "+pin+"\n", output.String())
 }
 
 func TestValidate(t *testing.T) {
