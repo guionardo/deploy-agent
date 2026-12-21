@@ -122,7 +122,7 @@ func reconcileOnce(cmd *cobra.Command, setupPath, artifact string) (string, erro
 	if localSetup.SourceURL == "" && localSetup.SourceProvider == "" {
 		return "", errors.New("--artifact is required unless a source provider is configured")
 	}
-	return release.FetchConfigured(cmd.Context(), setupPath)
+	return release.ReconcileConfigured(cmd.Context(), setupPath)
 }
 
 func fetchCommand() *cobra.Command {

@@ -3,9 +3,23 @@ package release
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/guionardo/deploy-agent/internal/config"
 )
+
+// ReconcileConfigured keeps a verified staged digest and acquires it only
+// when the setup-local pin is not staged yet.
+func ReconcileConfigured(ctx context.Context, setupPath string) (string, error) {
+	state, err := Check(setupPath, "")
+	if err != nil {
+		return "", err
+	}
+	if strings.HasPrefix(state, "staged ") {
+		return state, nil
+	}
+	return FetchConfigured(ctx, setupPath)
+}
 
 // FetchConfigured acquires the artifact selected by setup.toml.
 func FetchConfigured(ctx context.Context, setupPath string) (string, error) {
