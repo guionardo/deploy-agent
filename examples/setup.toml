@@ -11,6 +11,15 @@ retain-releases = 3
 # provider = "http"
 # sha256 = "<trusted-64-character-hex-digest>"
 
+# Or an explicit NuGet package version from Azure Artifacts.
+# [source]
+# provider = "azure-artifact"
+# repository = "organization/project/feed"
+# release = "1.2.3"
+# asset = "deploy-agent"
+# token = "secret:AZURE_PAT"
+# sha256 = "<trusted-64-character-hex-digest>"
+
 # Or an Azure Repos file from an explicit tag.
 # [source]
 # provider = "azure-git-tag"
