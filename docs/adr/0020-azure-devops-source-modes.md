@@ -14,10 +14,10 @@ provided through Azure Repos Git items/blobs or Azure Artifacts package feeds.
 ## Decision
 
 Do not add an `azure-release` provider that treats a pipeline release as an
-application archive. When Azure DevOps support is implemented, expose an
-explicit source mode with one of these semantics:
+application archive. The first implemented Azure mode is `azure-git-tag`; future
+support may expose additional explicit source modes:
 
-1. `azure-git-tag`: acquire a documented archive or artifact from an explicit
+1. `azure-git-tag`: acquire a file from an explicit
    Azure Repos tag and verify it with the setup-local SHA-256 pin.
 2. `azure-artifact`: resolve an exact package feed, package name, package type,
    and version, then download that package through the corresponding Azure
