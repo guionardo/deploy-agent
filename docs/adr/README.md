@@ -32,3 +32,4 @@ Implementation must read relevant ADRs first. This foundation establishes one AD
 | [0017](0017-source-polling-and-artifact-acquisition.md) | Source polling and artifact acquisition | Proposed |
 | [0018](0018-release-source-providers.md) | Release source providers | Proposed |
 | [0019](0019-bitbucket-source-modes.md) | Bitbucket source modes | Proposed |
+| [0020](0020-azure-devops-source-modes.md) | Azure DevOps source modes | Proposed |
