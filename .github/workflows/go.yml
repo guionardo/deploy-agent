@@ -12,7 +12,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Detect Go changes
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.changed.outputs.go }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check changed files
+        id: changed
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          if printf '%s' "$base" | grep -Eq '^0+$'; then
+            files=$(git ls-files)
+          else
+            files=$(git diff --name-only "$base" "$GITHUB_SHA")
+          fi
+          if printf '%s\n' "$files" | grep -Eq '(^|/).*\.go$|(^|/)go\.(mod|sum)$|^\.github/workflows/go\.yml$'; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     strategy:
       fail-fast: false
       matrix:
