@@ -9,8 +9,8 @@ These are future scenarios, not completed tests. A result must identify platform
 | QS-003 | Prepare Python with `uv`, inject environment, and run Django. | System | REQ-004, REQ-011 |
 | QS-004 | Run two independent setups on one host. | System | REQ-002, REQ-006 |
 | QS-005 | Install the same repository twice with separate state and secrets. | System | REQ-002 |
-| QS-006 | Pull and verify a release with no inbound administrative access. | Integration/system | REQ-001, REQ-007 |
-| QS-007 | Handle network unavailability and failed downloads. | Integration | REQ-001, REQ-008 |
+| QS-006 | Pull and verify a configured release source with no inbound administrative access; cover each supported provider and local-artifact fallback. | Integration/system | REQ-001, REQ-007 |
+| QS-007 | Handle provider outages, network unavailability, failed downloads, digest mismatches and recovery. | Integration | REQ-001, REQ-008 |
 | QS-008 | Resume after agent crash and host reboot. | System | REQ-008, REQ-009 |
 | QS-009 | Handle failed dependency preparation, migration, health check, and activation; retain bounded rollback releases without deleting active or recovery-referenced data. | System/manual | REQ-007, REQ-008, REQ-013 |
 | QS-010 | Restart a crashed process and avoid orphan processes. | Integration/system | REQ-009 |
@@ -21,7 +21,7 @@ These are future scenarios, not completed tests. A result must identify platform
 | QS-015 | Allocate loopback ports and report conflicts. | Integration | REQ-010 |
 | QS-016 | Drain HTTP requests while switching healthy releases. | System/manual | REQ-010 |
 | QS-017 | Back up and recover SQLite while distinguishing app rollback from data recovery. | System/manual | REQ-013 |
-| QS-018 | Verify correlated local lifecycle records with export disabled, enabled and offline. Check redaction, failed and successful operations, and no duplicate discovery on unchanged polls. | Integration | REQ-014 |
+| QS-018 | Verify correlated local lifecycle records with export disabled, enabled and offline. Check redaction, failed and successful operations, and no duplicate events when a configured source is reconciled repeatedly. | Integration | REQ-014 |
 | QS-019 | Verify Apache-2.0 notices and dependency attribution. | Manual | REQ-016 |
 | QS-020 | Exercise disabled, required and advisory checks on deployment and reconfiguration. Simulate database and broker timeouts, missing paths, denied reads or writes and low disk space. Verify switch decisions, safe probe cleanup, redacted outage and recovery events and no restart loop. | Integration/system | REQ-010, REQ-014 |
 
