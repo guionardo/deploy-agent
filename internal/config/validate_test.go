@@ -192,3 +192,16 @@ func TestLoadSetupSourceURLRejectsRemoteHTTP(t *testing.T) {
 	_, err := LoadSetupConfig(path)
 	require.ErrorContains(t, err, "must use HTTPS")
 }
+
+func TestLoadSetupGitHubReleaseSource(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[source]\nprovider='github-release'\nrepository='owner/repo'\nasset='app.zip'\nsha256='"+strings.Repeat("a", 64)+"'\n[setup]\nname='demo'\n"), 0600))
+
+	loaded, err := LoadSetupConfig(path)
+	require.NoError(t, err)
+	require.Equal(t, "github-release", loaded.SourceProvider)
+	require.Equal(t, "owner/repo", loaded.SourceRepo)
+	require.Equal(t, "latest", loaded.SourceRelease)
+	require.Equal(t, "app.zip", loaded.SourceAsset)
+}

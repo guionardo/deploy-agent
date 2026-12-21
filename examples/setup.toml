@@ -6,10 +6,18 @@ name = "demo"
 [update]
 retain-releases = 3
 
-# Optional explicit source used by `deploy-agent reconcile` when --artifact is omitted.
+# Optional HTTP source used by `deploy-agent reconcile` when --artifact is omitted.
 # [source]
+# provider = "http"
 # sha256 = "<trusted-64-character-hex-digest>"
 # url = "https://releases.example.test/demo.zip"
+
+# Or a public GitHub Release asset, still pinned by the local digest.
+# provider = "github-release"
+# repository = "owner/repository"
+# release = "latest"
+# asset = "demo.zip"
+# sha256 = "<trusted-64-character-hex-digest>"
 
 [observability]
 # Optional OTLP/HTTP endpoint for sanitized lifecycle events.
