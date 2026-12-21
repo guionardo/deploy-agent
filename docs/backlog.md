@@ -4,7 +4,7 @@ This backlog captures ideas that require design and qualification before impleme
 
 ## Remote release source and polling
 
-Status: Remote acquisition implemented; automatic polling proposed
+Status: Pinned polling implemented; automatic discovery proposed
 
 Related: [REQ-001](requirements.md), [ADR-0001](adr/0001-pull-based-deployment.md), [ADR-0017](adr/0017-source-polling-and-artifact-acquisition.md)
 
@@ -13,8 +13,9 @@ Polling must follow the trust boundary in [ADR-0021](adr/0021-polling-and-digest
 The agent now supports outbound source providers that acquire an explicitly
 selected artifact during `reconcile`, download it into private staging, verify
 its digest, and leave the active release untouched when the source is
-unavailable or the artifact is invalid. Automatic periodic polling and
-immutable-release discovery remain future work.
+unavailable or the artifact is invalid. `reconcile --watch` can repeat this
+operation for the locally authorized digest. Automatic discovery and trust
+rotation for a changed remote release remain future work.
 
 The provider protocol is defined in [ADR-0018](adr/0018-release-source-providers.md).
 The implemented adapters are GitHub Releases, GitLab Releases, Gitea Releases,
