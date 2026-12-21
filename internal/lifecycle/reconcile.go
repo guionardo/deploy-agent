@@ -142,6 +142,7 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 	if err != nil {
 		return err
 	}
+	injectObservabilityEndpoint(resolved, baseEnv, setup)
 	env, err := environment.Apply(baseEnv, resolved)
 	if err != nil {
 		return err

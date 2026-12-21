@@ -103,7 +103,8 @@ type installation struct {
 		Retain *int `toml:"retain-releases"`
 	}
 	Observability struct {
-		Endpoint string
+		Endpoint       string `toml:"endpoint"`
+		InjectEndpoint bool   `toml:"inject-endpoint"`
 	}
 	Dependencies map[string]DependencyTarget
 }
@@ -128,7 +129,8 @@ type Setup struct {
 
 // Observability configures optional lifecycle event publication.
 type Observability struct {
-	Endpoint string
+	Endpoint       string
+	InjectEndpoint bool
 }
 
 // SecretStore selects the setup's encrypted secret-key provider.
@@ -362,6 +364,9 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 			return Setup{}, errors.New("setup: observability.endpoint must use HTTPS unless it targets loopback")
 		}
 	}
+	if local.Observability.InjectEndpoint && strings.TrimSpace(local.Observability.Endpoint) == "" {
+		return Setup{}, errors.New("setup: observability.inject-endpoint requires observability.endpoint")
+	}
 	setup := Setup{
 		Name:           local.Setup.Name,
 		RetainReleases: 0,
@@ -370,7 +375,10 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 			Service:  local.Secrets.Service,
 			Account:  local.Secrets.Account,
 		},
-		Observability: Observability{Endpoint: strings.TrimSpace(local.Observability.Endpoint)},
+		Observability: Observability{
+			Endpoint:       strings.TrimSpace(local.Observability.Endpoint),
+			InjectEndpoint: local.Observability.InjectEndpoint,
+		},
 	}
 	if setup.SecretStore.Provider == "" {
 		setup.SecretStore.Provider = "file"

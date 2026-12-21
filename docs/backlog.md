@@ -72,6 +72,10 @@ the optional setup-local `[observability].endpoint` setting. A managed Collector
 should be added only when its operational benefits justify the additional
 process and configuration surface.
 
+The optional `observability.inject-endpoint` setting can pass the configured
+endpoint to the application as `OTEL_EXPORTER_OTLP_ENDPOINT`; explicit manifest
+or CLI values take precedence. Collector lifecycle management remains separate.
+
 ### Open decisions
 
 - Whether the managed mode is host-shared or setup-dedicated.

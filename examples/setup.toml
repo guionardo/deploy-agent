@@ -78,6 +78,8 @@ retain-releases = 3
 [observability]
 # Optional OTLP/HTTP endpoint for sanitized lifecycle events.
 endpoint = "http://127.0.0.1:4318/v1/logs"
+# Set true to inject the endpoint into the application environment.
+# inject-endpoint = true
 
 [dependencies.database]
 connection = "secret:DATABASE_URL"
