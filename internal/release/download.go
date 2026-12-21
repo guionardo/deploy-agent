@@ -19,10 +19,10 @@ const maxDownloadBytes = 512 << 20
 // Fetch downloads one operator-authorized artifact and passes it through the
 // existing digest-verified staging path.
 func Fetch(ctx context.Context, setupPath, sourceURL string) (string, error) {
-	return fetch(ctx, setupPath, sourceURL, false)
+	return fetch(ctx, setupPath, sourceURL, false, "")
 }
 
-func fetch(ctx context.Context, setupPath, sourceURL string, allowGitHubRedirect bool) (string, error) {
+func fetch(ctx context.Context, setupPath, sourceURL string, allowGitHubRedirect bool, token string) (string, error) {
 	parsed, err := url.Parse(sourceURL)
 	if err != nil || parsed.User != nil || parsed.Host == "" || parsed.Path == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return "", errors.New("source: url must be an absolute HTTP(S) URL without credentials")
@@ -42,6 +42,9 @@ func fetch(ctx context.Context, setupPath, sourceURL string, allowGitHubRedirect
 		_ = temporary.Close()
 		return "", fmt.Errorf("source: create request: %w", err)
 	}
+	if token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
 	client := &http.Client{
 		Timeout: 2 * time.Minute,
 		CheckRedirect: func(next *http.Request, via []*http.Request) error {
@@ -53,6 +56,9 @@ func fetch(ctx context.Context, setupPath, sourceURL string, allowGitHubRedirect
 			}
 			if next.URL.Host != parsed.Host && !githubDownloadHost(next.URL.Hostname()) {
 				return errors.New("source: GitHub redirect target is not an approved download host")
+			}
+			if next.URL.Host != parsed.Host {
+				next.Header.Del("Authorization")
 			}
 			return nil
 		},

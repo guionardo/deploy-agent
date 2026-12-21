@@ -89,6 +89,7 @@ type installation struct {
 		Repository string
 		Release    string
 		Asset      string
+		Token      string
 	}
 	SchemaVersion int `toml:"schema-version"`
 	Setup         struct{ Name string }
@@ -116,6 +117,7 @@ type Setup struct {
 	SourceRepo     string
 	SourceRelease  string
 	SourceAsset    string
+	SourceTokenRef string
 	RetainReleases int
 	SecretStore    SecretStore
 	Observability  Observability
@@ -437,6 +439,7 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	setup.SourceRepo = strings.TrimSpace(local.Source.Repository)
 	setup.SourceRelease = strings.TrimSpace(local.Source.Release)
 	setup.SourceAsset = strings.TrimSpace(local.Source.Asset)
+	setup.SourceTokenRef = strings.TrimSpace(local.Source.Token)
 	if provider == "github-release" {
 		parts := strings.Split(setup.SourceRepo, "/")
 		if len(parts) != 2 || parts[0] == "" || parts[1] == "" || setup.SourceAsset == "" {
@@ -445,6 +448,15 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 		if setup.SourceRelease == "" {
 			setup.SourceRelease = "latest"
 		}
+		if setup.SourceTokenRef != "" {
+			kind, name, ok := strings.Cut(setup.SourceTokenRef, ":")
+			if !ok || kind != "secret" || !validEnvironmentName(name) {
+				return Setup{}, errors.New("setup: source.token must be secret:NAME")
+			}
+			setup.SourceTokenRef = name
+		}
+	} else if setup.SourceTokenRef != "" {
+		return Setup{}, errors.New("setup: source.token is only valid for github-release")
 	} else if setup.SourceURL == "" {
 		return Setup{}, errors.New("setup: http source requires source.url")
 	}

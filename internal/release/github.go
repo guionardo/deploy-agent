@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/guionardo/deploy-agent/internal/config"
+	"github.com/guionardo/deploy-agent/internal/setupstore"
 )
 
 type githubRelease struct {
@@ -39,6 +40,17 @@ func fetchGitHubAt(ctx context.Context, setupPath, repository, releaseSelector, 
 	if setup.SourceSHA256 == "" {
 		return "", errors.New("setup: source.sha256 is required for github-release")
 	}
+	token := ""
+	if setup.SourceTokenRef != "" {
+		var exists bool
+		token, exists, err = setupstore.SecretGet(setupPath, setup.SourceTokenRef)
+		if err != nil {
+			return "", err
+		}
+		if !exists || token == "" {
+			return "", errors.New("source: GitHub token secret is not configured")
+		}
+	}
 	if releaseSelector == "" {
 		releaseSelector = "latest"
 	}
@@ -56,6 +68,9 @@ func fetchGitHubAt(ctx context.Context, setupPath, repository, releaseSelector, 
 	}
 	request.Header.Set("Accept", "application/vnd.github+json")
 	request.Header.Set("User-Agent", "deploy-agent")
+	if token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
 	client := &http.Client{Timeout: 30 * time.Second}
 	response, err := client.Do(request)
 	if err != nil {
@@ -79,7 +94,7 @@ func fetchGitHubAt(ctx context.Context, setupPath, repository, releaseSelector, 
 		if !strings.EqualFold(asset.Digest, "sha256:"+setup.SourceSHA256) {
 			return "", errors.New("source: GitHub asset digest does not match setup.sha256")
 		}
-		return fetch(ctx, setupPath, asset.BrowserDownloadURL, true)
+		return fetch(ctx, setupPath, asset.BrowserDownloadURL, true, token)
 	}
 	return "", fmt.Errorf("source: GitHub release asset %q not found", assetName)
 }
