@@ -30,6 +30,15 @@ retain-releases = 3
 # token = "secret:AZURE_PAT"
 # sha256 = "<trusted-64-character-hex-digest>"
 
+# Or an artifact file from an explicit Bitbucket tag.
+# [source]
+# provider = "bitbucket-tag"
+# repository = "workspace/repository"
+# release = "v1.2.3"
+# asset = "/dist/demo.zip"
+# token = "secret:BITBUCKET_TOKEN"
+# sha256 = "<trusted-64-character-hex-digest>"
+
 # Or an exact Bitbucket repository download (not a release or tag).
 # [source]
 # provider = "bitbucket-download"
