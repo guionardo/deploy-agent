@@ -79,7 +79,7 @@ func fetchGitHubAt(ctx context.Context, setupPath, repository, releaseSelector, 
 		if !strings.EqualFold(asset.Digest, "sha256:"+setup.SourceSHA256) {
 			return "", errors.New("source: GitHub asset digest does not match setup.sha256")
 		}
-		return Fetch(ctx, setupPath, asset.BrowserDownloadURL)
+		return fetch(ctx, setupPath, asset.BrowserDownloadURL, true)
 	}
 	return "", fmt.Errorf("source: GitHub release asset %q not found", assetName)
 }
