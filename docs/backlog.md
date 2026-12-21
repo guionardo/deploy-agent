@@ -8,6 +8,8 @@ Status: Remote acquisition implemented; automatic polling proposed
 
 Related: [REQ-001](requirements.md), [ADR-0001](adr/0001-pull-based-deployment.md), [ADR-0017](adr/0017-source-polling-and-artifact-acquisition.md)
 
+Polling must follow the trust boundary in [ADR-0021](adr/0021-polling-and-digest-trust.md): discovery is not authorization, and a changed remote digest cannot be activated until an explicit trust policy accepts it.
+
 The agent now supports outbound source providers that acquire an explicitly
 selected artifact during `reconcile`, download it into private staging, verify
 its digest, and leave the active release untouched when the source is
