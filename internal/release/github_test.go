@@ -52,3 +52,30 @@ func TestFetchGitHubRejectsUnpinnedAsset(t *testing.T) {
 	_, err := fetchGitHubAt(context.Background(), setup, "owner/repo", "latest", "app.zip", server.URL)
 	require.ErrorContains(t, err, "does not match")
 }
+
+func TestFetchGitHubFollowsApprovedAssetRedirect(t *testing.T) {
+	dir := t.TempDir()
+	setup := filepath.Join(dir, "setup.toml")
+	body := []byte("redirected github artifact")
+	hash := sha256.Sum256(body)
+	pin := hex.EncodeToString(hash[:])
+	require.NoError(t, os.WriteFile(setup, []byte("schema-version=1\n[source]\nprovider='github-release'\nrepository='owner/repo'\nasset='app.zip'\nsha256='"+pin+"'\n[setup]\nname='demo'\n"), 0600))
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/owner/repo/releases/latest":
+			_ = json.NewEncoder(w).Encode(map[string]any{"assets": []map[string]string{{"name": "app.zip", "browser_download_url": server.URL + "/download/app.zip", "digest": "sha256:" + pin}}})
+		case "/download/app.zip":
+			http.Redirect(w, r, "/payload", http.StatusFound)
+		case "/payload":
+			_, _ = w.Write(body)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	state, err := fetchGitHubAt(context.Background(), setup, "owner/repo", "latest", "app.zip", server.URL)
+	require.NoError(t, err)
+	require.Equal(t, "staged "+pin, state)
+}
