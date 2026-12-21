@@ -226,3 +226,14 @@ func TestLoadSetupGitLabReleaseSource(t *testing.T) {
 	require.Equal(t, "gitlab-release", loaded.SourceProvider)
 	require.Equal(t, "group/project", loaded.SourceRepo)
 }
+
+func TestLoadSetupGiteaReleaseEndpoint(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[source]\nprovider='gitea-release'\nrepository='owner/repo'\nendpoint='https://gitea.example.test'\nasset='app.zip'\nsha256='"+strings.Repeat("a", 64)+"'\n[setup]\nname='demo'\n"), 0600))
+
+	loaded, err := LoadSetupConfig(path)
+	require.NoError(t, err)
+	require.Equal(t, "gitea-release", loaded.SourceProvider)
+	require.Equal(t, "https://gitea.example.test", loaded.SourceEndpoint)
+}

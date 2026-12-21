@@ -22,7 +22,7 @@ release selector and asset policy into a download URL, immutable release
 identity and expected SHA-256 digest. The common acquisition layer then
 downloads, verifies and stages the artifact.
 
-The first providers to qualify are GitHub Releases and GitLab Releases. They support an explicit
+The first providers to qualify are GitHub Releases, GitLab Releases, and Gitea Releases. They support an explicit
 repository, release selector (`latest` or a tag) and asset name. `latest` is a
 convenience selector, not an immutable identity; the resolved release ID, tag
 and asset digest must be recorded before staging.
@@ -45,7 +45,7 @@ rollouts are required.
 
 ## Qualification
 
-Add provider contract tests with a local HTTP fixture and qualify GitHub and GitLab
+Add provider contract tests with a local HTTP fixture and qualify GitHub, GitLab, and Gitea
 discovery for public and private repositories, latest and tag selectors,
 missing assets, prerelease/draft rejection, digest mismatch, API outage and
 credential redaction. The same contract should be reused for Gitea,

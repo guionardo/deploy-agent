@@ -71,6 +71,8 @@ func rootCommand() *cobra.Command {
 						state, err = release.FetchGitHub(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
 					} else if localSetup.SourceProvider == "gitlab-release" {
 						state, err = release.FetchGitLab(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
+					} else if localSetup.SourceProvider == "gitea-release" {
+						state, err = release.FetchGitea(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
 					} else {
 						state, err = release.Fetch(cmd.Context(), local, localSetup.SourceURL)
 					}

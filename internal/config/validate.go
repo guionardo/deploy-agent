@@ -90,6 +90,7 @@ type installation struct {
 		Release    string
 		Asset      string
 		Token      string
+		Endpoint   string
 	}
 	SchemaVersion int `toml:"schema-version"`
 	Setup         struct{ Name string }
@@ -118,6 +119,7 @@ type Setup struct {
 	SourceRelease  string
 	SourceAsset    string
 	SourceTokenRef string
+	SourceEndpoint string
 	RetainReleases int
 	SecretStore    SecretStore
 	Observability  Observability
@@ -407,7 +409,7 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	if local.Source == nil {
 		return setup, nil
 	}
-	if strings.TrimSpace(local.Source.URL) == "" && strings.TrimSpace(local.Source.Provider) == "" && strings.TrimSpace(local.Source.Repository) == "" && strings.TrimSpace(local.Source.Release) == "" && strings.TrimSpace(local.Source.Asset) == "" {
+	if strings.TrimSpace(local.Source.URL) == "" && strings.TrimSpace(local.Source.Provider) == "" && strings.TrimSpace(local.Source.Repository) == "" && strings.TrimSpace(local.Source.Release) == "" && strings.TrimSpace(local.Source.Asset) == "" && strings.TrimSpace(local.Source.Endpoint) == "" {
 		digest, err := hex.DecodeString(local.Source.SHA256)
 		if err != nil || len(digest) != sha256.Size {
 			return Setup{}, errors.New("setup: source.sha256 requires 64 hexadecimal digits")
@@ -432,21 +434,38 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 			provider = "github-release"
 		}
 	}
-	if provider != "http" && provider != "github-release" && provider != "gitlab-release" {
-		return Setup{}, errors.New("setup: source.provider must be http, github-release, or gitlab-release")
+	if provider != "http" && provider != "github-release" && provider != "gitlab-release" && provider != "gitea-release" {
+		return Setup{}, errors.New("setup: source.provider must be http, github-release, gitlab-release, or gitea-release")
 	}
 	setup.SourceProvider = provider
 	setup.SourceRepo = strings.TrimSpace(local.Source.Repository)
 	setup.SourceRelease = strings.TrimSpace(local.Source.Release)
 	setup.SourceAsset = strings.TrimSpace(local.Source.Asset)
 	setup.SourceTokenRef = strings.TrimSpace(local.Source.Token)
-	if provider == "github-release" || provider == "gitlab-release" {
+	setup.SourceEndpoint = strings.TrimSpace(local.Source.Endpoint)
+	if provider == "github-release" || provider == "gitlab-release" || provider == "gitea-release" {
 		parts := strings.Split(setup.SourceRepo, "/")
 		if len(parts) < 2 || setup.SourceRepo == "" || setup.SourceAsset == "" {
 			return Setup{}, errors.New("setup: release provider requires source.repository and source.asset")
 		}
 		if setup.SourceRelease == "" {
 			setup.SourceRelease = "latest"
+		}
+		if setup.SourceEndpoint == "" {
+			switch provider {
+			case "gitlab-release":
+				setup.SourceEndpoint = "https://gitlab.com"
+			case "gitea-release":
+				setup.SourceEndpoint = "https://gitea.com"
+			}
+		} else {
+			parsed, err := url.Parse(setup.SourceEndpoint)
+			if err != nil || parsed.User != nil || parsed.Path != "" && parsed.Path != "/" || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+				return Setup{}, errors.New("setup: source.endpoint must be an absolute HTTP(S) origin without credentials or path")
+			}
+			if parsed.Scheme == "http" && !loopbackHost(parsed.Hostname()) {
+				return Setup{}, errors.New("setup: source.endpoint must use HTTPS unless it targets loopback")
+			}
 		}
 		if setup.SourceTokenRef != "" {
 			kind, name, ok := strings.Cut(setup.SourceTokenRef, ":")

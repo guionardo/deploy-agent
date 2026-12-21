@@ -15,7 +15,7 @@ digest, and leave the active release untouched when the source is unavailable
 or the artifact is invalid.
 
 The provider protocol is defined in [ADR-0018](adr/0018-release-source-providers.md).
-GitHub Releases and GitLab Releases are the first providers to qualify, while Gitea,
+GitHub Releases, GitLab Releases, and Gitea Releases are the first providers to qualify, while
 Bitbucket, Azure DevOps and direct HTTP remain compatible provider targets. The
 implementation must keep discovery separate from acquisition, preparation and
 activation, retain the offline local-artifact path, and avoid restarting an

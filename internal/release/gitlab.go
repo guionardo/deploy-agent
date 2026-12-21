@@ -26,7 +26,11 @@ type gitlabRelease struct {
 }
 
 func FetchGitLab(ctx context.Context, setupPath, repository, releaseSelector, assetName string) (string, error) {
-	return fetchGitLabAt(ctx, setupPath, repository, releaseSelector, assetName, "https://gitlab.com/api/v4")
+	setup, err := config.LoadSetupConfig(setupPath)
+	if err != nil {
+		return "", err
+	}
+	return fetchGitLabAt(ctx, setupPath, repository, releaseSelector, assetName, strings.TrimRight(setup.SourceEndpoint, "/")+"/api/v4")
 }
 
 func fetchGitLabAt(ctx context.Context, setupPath, repository, releaseSelector, assetName, apiBase string) (string, error) {
