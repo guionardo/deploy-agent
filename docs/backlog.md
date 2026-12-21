@@ -4,22 +4,22 @@ This backlog captures ideas that require design and qualification before impleme
 
 ## Remote release source and polling
 
-Status: Proposed
+Status: Remote acquisition implemented; automatic polling proposed
 
 Related: [REQ-001](requirements.md), [ADR-0001](adr/0001-pull-based-deployment.md), [ADR-0017](adr/0017-source-polling-and-artifact-acquisition.md)
 
-The current agent verifies and prepares a locally supplied artifact. The next
-distribution increment is an outbound source provider that can poll for an
-immutable release reference, download it into private staging, verify its
-digest, and leave the active release untouched when the source is unavailable
-or the artifact is invalid.
+The agent now supports outbound source providers that acquire an explicitly
+selected artifact during `reconcile`, download it into private staging, verify
+its digest, and leave the active release untouched when the source is
+unavailable or the artifact is invalid. Automatic periodic polling and
+immutable-release discovery remain future work.
 
 The provider protocol is defined in [ADR-0018](adr/0018-release-source-providers.md).
-GitHub Releases, GitLab Releases, and Gitea Releases are the first providers to qualify, while
-Bitbucket, Azure DevOps and direct HTTP remain compatible provider targets. The
-implementation must keep discovery separate from acquisition, preparation and
-activation, retain the offline local-artifact path, and avoid restarting an
-unchanged release.
+The implemented adapters are GitHub Releases, GitLab Releases, Gitea Releases,
+Bitbucket downloads and tagged repository artifacts, Azure Repos tagged files,
+Azure Artifacts NuGet packages, and direct HTTP. The implementation keeps
+acquisition separate from preparation and activation, retains the offline
+local-artifact path, and avoids restarting an unchanged release.
 
 Bitbucket requires a separate source-mode decision because Bitbucket Cloud
 provides repository downloads and tags rather than a release resource. See

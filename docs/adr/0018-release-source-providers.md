@@ -22,14 +22,17 @@ release selector and asset policy into a download URL, immutable release
 identity and expected SHA-256 digest. The common acquisition layer then
 downloads, verifies and stages the artifact.
 
-The first providers to qualify are GitHub Releases, GitLab Releases, and Gitea Releases. They support an explicit
-repository, release selector (`latest` or a tag) and asset name. `latest` is a
-convenience selector, not an immutable identity; the resolved release ID, tag
-and asset digest must be recorded before staging.
+The implemented adapters cover GitHub Releases, GitLab Releases, Gitea Releases,
+Bitbucket downloads and tagged repository artifacts, Azure Repos tagged files,
+and Azure Artifacts NuGet packages. GitHub, GitLab and Gitea support an
+explicit repository, release selector (`latest` or a tag) and asset name.
+Bitbucket and Azure modes require explicit selectors where their source APIs do
+not provide a release abstraction. `latest` is a convenience selector, not an
+immutable identity; the local digest pin remains required before staging.
 
-The generic HTTP provider remains useful for a directly authorized URL. GitLab,
-Gitea, Bitbucket and Azure DevOps should implement the same provider contract rather than
-adding vendor-specific branches to the reconciler.
+The generic HTTP provider remains useful for a directly authorized URL. The
+vendor adapters implement the same provider contract rather than adding
+vendor-specific branches to the reconciler.
 
 Providers must not log tokens, response bodies or asset contents. A provider
 failure must leave the active release untouched. A resolved artifact is still
@@ -45,11 +48,9 @@ rollouts are required.
 
 ## Qualification
 
-Add provider contract tests with a local HTTP fixture and qualify GitHub, GitLab, and Gitea
-discovery for public and private repositories, latest and tag selectors,
-missing assets, prerelease/draft rejection, digest mismatch, API outage and
-credential redaction. The same contract should be reused for Gitea,
-Bitbucket and Azure DevOps adapters.
+Provider contract tests use local HTTP fixtures. Qualification still needs
+public/private provider matrices, missing assets, digest mismatch, API outage,
+credential redaction, and cross-platform execution evidence for all adapters.
 
 ## References
 

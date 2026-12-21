@@ -2,7 +2,7 @@
 
 1. Research and foundation: this PR; requirements, ADRs, threat model, and qualification plan.
 2. Configuration and manifest validation: define schemas, revisions, redaction, and compatibility rules.
-3. Core reconciler: durable state machine, release storage, source acquisition, verification, and recovery records.
+3. Core reconciler: durable state machine, release storage, configured source acquisition, verification, and recovery records. Automatic source polling and broader qualification remain open.
 4. Generic executable provider and native supervision: qualify all first-class platforms.
 5. Python/`uv` provider and Django/SQLite qualification.
 6. Lifecycle-aware proxy, health gates, draining, and dynamic loopback ports.

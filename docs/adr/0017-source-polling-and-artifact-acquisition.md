@@ -6,10 +6,10 @@
 
 ## Context
 
-The agent must eventually update a customer host without requiring inbound
-administrative access. The current implementation accepts a locally supplied,
-verified artifact, but it does not yet poll a release source or download an
-artifact.
+The agent must update a customer host without requiring inbound administrative
+access. The current implementation accepts a locally supplied, verified
+artifact and can acquire one from a configured outbound source provider during
+reconciliation. It does not yet poll a source on a schedule.
 
 The distribution mechanism must remain independent of application language,
 runtime provider and hosting platform. It also cannot treat a mutable tag,
@@ -37,10 +37,11 @@ The acquisition boundary must:
 - make polling idempotent so an unchanged release does not trigger another
   preparation or lifecycle restart.
 
-The protocol, source provider, polling schedule, authentication mechanism and
-whether signatures are required in addition to a trusted digest remain
-proposed until a first provider is qualified. No provider-specific URL or
-repository API is part of the Deploy Agent contract yet.
+The provider protocol and common acquisition policy are implemented for the
+currently supported adapters. The polling schedule, source discovery policy
+and whether signatures are required in addition to a trusted digest remain
+proposed. Provider-specific APIs stay behind the source adapter boundary and
+are not part of the runtime lifecycle contract.
 
 ## Consequences
 

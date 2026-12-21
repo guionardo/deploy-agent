@@ -2,7 +2,7 @@
 
 One setup. One agent. One application.
 
-Deploy Agent is a cross-platform, pull-based deployment and application lifecycle agent under development. The CLI validates configuration, stages local artifacts, manages setup-scoped environment values and secrets, and runs prepared releases through a lifecycle-aware proxy. It does not download releases automatically; the operator supplies the verified local artifact.
+Deploy Agent is a cross-platform, pull-based deployment and application lifecycle agent under development. The CLI validates configuration, acquires and stages operator-authorized artifacts, manages setup-scoped environment values and secrets, and runs prepared releases through a lifecycle-aware proxy. Local artifacts remain supported for offline operation; configured source providers can acquire artifacts during `reconcile`.
 
 ## Validate a setup
 
@@ -28,7 +28,7 @@ deploy-agent release list --setup setup.toml
 deploy-agent status
 ```
 
-The expected transition on a fresh setup is from `missing` to `staged`. Use `reconcile` for an already downloaded artifact or `fetch` for an explicit HTTP(S) download; both require the trusted local SHA-256 pin and use the same staging verification path. `prepare` then extracts the verified archive without switching the active application. `serve --release` runs a prepared release through the existing readiness and proxy gates. After interruption, repeat the same staging command. The agent checks the stored bytes before resuming. A release that passes readiness is recorded as active, so it can later be served with `deploy-agent serve --active --setup setup.toml --port 9000`; readiness is checked again on startup. See [staging recovery](docs/deployment-lifecycle.md#local-staging).
+The expected transition on a fresh setup is from `missing` to `staged`. Use `reconcile --artifact` for an already downloaded artifact, `fetch` for an explicit HTTP(S) download, or configure a supported source provider and omit `--artifact`; all paths require the trusted local SHA-256 pin and use the same staging verification path. `prepare` then extracts the verified artifact without switching the active application. `serve --release` runs a prepared release through the existing readiness and proxy gates. After interruption, repeat the same staging command. The agent checks the stored bytes before resuming. A release that passes readiness is recorded as active, so it can later be served with `deploy-agent serve --active --setup setup.toml --port 9000`; readiness is checked again on startup. See [staging recovery](docs/deployment-lifecycle.md#local-staging).
 
 ## Run the supervised application and proxy
 
