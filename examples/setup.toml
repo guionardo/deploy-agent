@@ -30,6 +30,14 @@ retain-releases = 3
 # token = "secret:AZURE_PAT"
 # sha256 = "<trusted-64-character-hex-digest>"
 
+# Or an exact Bitbucket repository download (not a release or tag).
+# [source]
+# provider = "bitbucket-download"
+# repository = "workspace/repository"
+# asset = "demo.zip"
+# token = "secret:BITBUCKET_TOKEN"
+# sha256 = "<trusted-64-character-hex-digest>"
+
 # Or a Gitea Release asset, including a self-hosted endpoint.
 # [source]
 # provider = "gitea-release"

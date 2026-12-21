@@ -434,8 +434,8 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 			provider = "github-release"
 		}
 	}
-	if provider != "http" && provider != "github-release" && provider != "gitlab-release" && provider != "gitea-release" && provider != "azure-git-tag" && provider != "azure-artifact" {
-		return Setup{}, errors.New("setup: source.provider must be http, github-release, gitlab-release, gitea-release, azure-git-tag, or azure-artifact")
+	if provider != "http" && provider != "github-release" && provider != "gitlab-release" && provider != "gitea-release" && provider != "bitbucket-download" && provider != "azure-git-tag" && provider != "azure-artifact" {
+		return Setup{}, errors.New("setup: source.provider must be http, github-release, gitlab-release, gitea-release, bitbucket-download, azure-git-tag, or azure-artifact")
 	}
 	setup.SourceProvider = provider
 	setup.SourceRepo = strings.TrimSpace(local.Source.Repository)
@@ -443,15 +443,19 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	setup.SourceAsset = strings.TrimSpace(local.Source.Asset)
 	setup.SourceTokenRef = strings.TrimSpace(local.Source.Token)
 	setup.SourceEndpoint = strings.TrimSpace(local.Source.Endpoint)
-	if provider == "github-release" || provider == "gitlab-release" || provider == "gitea-release" || provider == "azure-git-tag" || provider == "azure-artifact" {
+	if provider == "github-release" || provider == "gitlab-release" || provider == "gitea-release" || provider == "bitbucket-download" || provider == "azure-git-tag" || provider == "azure-artifact" {
 		if setup.SourceRepo == "" || setup.SourceAsset == "" {
 			return Setup{}, errors.New("setup: release provider requires source.repository and source.asset")
 		}
 		if setup.SourceRelease == "" {
 			if provider == "azure-git-tag" || provider == "azure-artifact" {
-				return Setup{}, errors.New("setup: azure-git-tag requires source.release to name a tag")
+				return Setup{}, errors.New("setup: this source provider requires source.release")
 			}
-			setup.SourceRelease = "latest"
+			if provider != "bitbucket-download" {
+				setup.SourceRelease = "latest"
+			}
+		} else if provider == "bitbucket-download" {
+			return Setup{}, errors.New("setup: bitbucket-download does not accept source.release")
 		}
 		if setup.SourceEndpoint == "" {
 			switch provider {
@@ -459,6 +463,8 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 				setup.SourceEndpoint = "https://gitlab.com"
 			case "gitea-release":
 				setup.SourceEndpoint = "https://gitea.com"
+			case "bitbucket-download":
+				setup.SourceEndpoint = "https://api.bitbucket.org/2.0"
 			case "azure-git-tag":
 				setup.SourceEndpoint = "https://dev.azure.com"
 			case "azure-artifact":
