@@ -63,7 +63,7 @@ func rootCommand() *cobra.Command {
 					if err != nil {
 						return err
 					}
-					if localSetup.SourceURL == "" && localSetup.SourceProvider != "github-release" {
+					if localSetup.SourceURL == "" && localSetup.SourceProvider == "" {
 						return errors.New("--artifact is required unless a source provider is configured")
 					}
 					var state string
@@ -73,6 +73,8 @@ func rootCommand() *cobra.Command {
 						state, err = release.FetchGitLab(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
 					} else if localSetup.SourceProvider == "gitea-release" {
 						state, err = release.FetchGitea(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
+					} else if localSetup.SourceProvider == "azure-git-tag" {
+						state, err = release.FetchAzureGitTag(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
 					} else {
 						state, err = release.Fetch(cmd.Context(), local, localSetup.SourceURL)
 					}

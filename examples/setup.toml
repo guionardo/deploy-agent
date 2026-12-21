@@ -11,6 +11,16 @@ retain-releases = 3
 # provider = "http"
 # sha256 = "<trusted-64-character-hex-digest>"
 
+# Or an Azure Repos file from an explicit tag.
+# [source]
+# provider = "azure-git-tag"
+# endpoint = "https://dev.azure.com"
+# repository = "organization/project/repository"
+# release = "v1.2.3"
+# asset = "/dist/demo.zip"
+# token = "secret:AZURE_PAT"
+# sha256 = "<trusted-64-character-hex-digest>"
+
 # Or a Gitea Release asset, including a self-hosted endpoint.
 # [source]
 # provider = "gitea-release"

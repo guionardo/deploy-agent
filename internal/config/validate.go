@@ -434,8 +434,8 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 			provider = "github-release"
 		}
 	}
-	if provider != "http" && provider != "github-release" && provider != "gitlab-release" && provider != "gitea-release" {
-		return Setup{}, errors.New("setup: source.provider must be http, github-release, gitlab-release, or gitea-release")
+	if provider != "http" && provider != "github-release" && provider != "gitlab-release" && provider != "gitea-release" && provider != "azure-git-tag" {
+		return Setup{}, errors.New("setup: source.provider must be http, github-release, gitlab-release, gitea-release, or azure-git-tag")
 	}
 	setup.SourceProvider = provider
 	setup.SourceRepo = strings.TrimSpace(local.Source.Repository)
@@ -443,12 +443,14 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	setup.SourceAsset = strings.TrimSpace(local.Source.Asset)
 	setup.SourceTokenRef = strings.TrimSpace(local.Source.Token)
 	setup.SourceEndpoint = strings.TrimSpace(local.Source.Endpoint)
-	if provider == "github-release" || provider == "gitlab-release" || provider == "gitea-release" {
-		parts := strings.Split(setup.SourceRepo, "/")
-		if len(parts) < 2 || setup.SourceRepo == "" || setup.SourceAsset == "" {
+	if provider == "github-release" || provider == "gitlab-release" || provider == "gitea-release" || provider == "azure-git-tag" {
+		if setup.SourceRepo == "" || setup.SourceAsset == "" {
 			return Setup{}, errors.New("setup: release provider requires source.repository and source.asset")
 		}
 		if setup.SourceRelease == "" {
+			if provider == "azure-git-tag" {
+				return Setup{}, errors.New("setup: azure-git-tag requires source.release to name a tag")
+			}
 			setup.SourceRelease = "latest"
 		}
 		if setup.SourceEndpoint == "" {
@@ -457,6 +459,8 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 				setup.SourceEndpoint = "https://gitlab.com"
 			case "gitea-release":
 				setup.SourceEndpoint = "https://gitea.com"
+			case "azure-git-tag":
+				setup.SourceEndpoint = "https://dev.azure.com"
 			}
 		} else {
 			parsed, err := url.Parse(setup.SourceEndpoint)
