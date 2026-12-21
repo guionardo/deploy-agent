@@ -38,13 +38,13 @@ The implemented foundation includes:
 - TCP, filesystem and engine-aware PostgreSQL, MySQL, SQLite and Oracle
   dependency checks;
 - durable lifecycle state and sanitized JSONL events, with optional
-  asynchronous OTLP/HTTP publication.
+  asynchronous OTLP/HTTP publication and opt-in application endpoint injection.
 
 The remaining work is qualification and operational expansion: automatic source
 polling, dynamic port allocation, local administrative IPC and authorization,
 OS-native service integration, complete crash/reboot recovery qualification,
-persistent-data recovery workflows, application telemetry endpoint injection,
-managed Collector lifecycle and optional `uv` installation. Configured source
+persistent-data recovery workflows, managed Collector lifecycle and optional
+`uv` installation. Configured source
 acquisition during reconciliation is implemented; these remaining items are
 not implied by it.
 
