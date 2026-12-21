@@ -54,7 +54,7 @@ func fetch(ctx context.Context, setupPath, sourceURL string, allowReleaseRedirec
 			if next.URL.Scheme == "http" && !loopback(next.URL.Hostname()) {
 				return errors.New("source: release redirect must use HTTPS")
 			}
-			if next.URL.Host != parsed.Host && authHeader != "PRIVATE-TOKEN" && !strings.HasPrefix(token, "token ") && !githubDownloadHost(next.URL.Hostname()) {
+			if next.URL.Host != parsed.Host && authHeader != "PRIVATE-TOKEN" && !strings.HasPrefix(token, "token ") && !strings.HasPrefix(token, "Bearer ") && !githubDownloadHost(next.URL.Hostname()) {
 				return errors.New("source: release redirect target is not an approved download host")
 			}
 			if next.URL.Host != parsed.Host {

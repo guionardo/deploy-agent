@@ -73,6 +73,8 @@ func rootCommand() *cobra.Command {
 						state, err = release.FetchGitLab(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
 					} else if localSetup.SourceProvider == "gitea-release" {
 						state, err = release.FetchGitea(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
+					} else if localSetup.SourceProvider == "bitbucket-download" {
+						state, err = release.FetchBitbucketDownload(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceAsset)
 					} else if localSetup.SourceProvider == "azure-git-tag" {
 						state, err = release.FetchAzureGitTag(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
 					} else if localSetup.SourceProvider == "azure-artifact" {
