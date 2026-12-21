@@ -20,6 +20,15 @@ retain-releases = 3
 # token = "secret:GITHUB_TOKEN"
 # sha256 = "<trusted-64-character-hex-digest>"
 
+# Or a GitLab Release asset (repository may include nested groups).
+# [source]
+# provider = "gitlab-release"
+# repository = "group/project"
+# release = "latest"
+# asset = "demo.zip"
+# token = "secret:GITLAB_TOKEN"
+# sha256 = "<trusted-64-character-hex-digest>"
+
 [observability]
 # Optional OTLP/HTTP endpoint for sanitized lifecycle events.
 endpoint = "http://127.0.0.1:4318/v1/logs"

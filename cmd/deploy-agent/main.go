@@ -69,6 +69,8 @@ func rootCommand() *cobra.Command {
 					var state string
 					if localSetup.SourceProvider == "github-release" {
 						state, err = release.FetchGitHub(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
+					} else if localSetup.SourceProvider == "gitlab-release" {
+						state, err = release.FetchGitLab(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
 					} else {
 						state, err = release.Fetch(cmd.Context(), local, localSetup.SourceURL)
 					}

@@ -215,3 +215,14 @@ func TestLoadSetupGitHubReleaseTokenReference(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "GITHUB_TOKEN", loaded.SourceTokenRef)
 }
+
+func TestLoadSetupGitLabReleaseSource(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[source]\nprovider='gitlab-release'\nrepository='group/project'\nasset='app.zip'\nsha256='"+strings.Repeat("a", 64)+"'\n[setup]\nname='demo'\n"), 0600))
+
+	loaded, err := LoadSetupConfig(path)
+	require.NoError(t, err)
+	require.Equal(t, "gitlab-release", loaded.SourceProvider)
+	require.Equal(t, "group/project", loaded.SourceRepo)
+}

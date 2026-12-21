@@ -432,18 +432,18 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 			provider = "github-release"
 		}
 	}
-	if provider != "http" && provider != "github-release" {
-		return Setup{}, errors.New("setup: source.provider must be http or github-release")
+	if provider != "http" && provider != "github-release" && provider != "gitlab-release" {
+		return Setup{}, errors.New("setup: source.provider must be http, github-release, or gitlab-release")
 	}
 	setup.SourceProvider = provider
 	setup.SourceRepo = strings.TrimSpace(local.Source.Repository)
 	setup.SourceRelease = strings.TrimSpace(local.Source.Release)
 	setup.SourceAsset = strings.TrimSpace(local.Source.Asset)
 	setup.SourceTokenRef = strings.TrimSpace(local.Source.Token)
-	if provider == "github-release" {
+	if provider == "github-release" || provider == "gitlab-release" {
 		parts := strings.Split(setup.SourceRepo, "/")
-		if len(parts) != 2 || parts[0] == "" || parts[1] == "" || setup.SourceAsset == "" {
-			return Setup{}, errors.New("setup: github-release requires source.repository owner/name and source.asset")
+		if len(parts) < 2 || setup.SourceRepo == "" || setup.SourceAsset == "" {
+			return Setup{}, errors.New("setup: release provider requires source.repository and source.asset")
 		}
 		if setup.SourceRelease == "" {
 			setup.SourceRelease = "latest"
@@ -456,7 +456,7 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 			setup.SourceTokenRef = name
 		}
 	} else if setup.SourceTokenRef != "" {
-		return Setup{}, errors.New("setup: source.token is only valid for github-release")
+		return Setup{}, errors.New("setup: source.token is only valid for a release provider")
 	} else if setup.SourceURL == "" {
 		return Setup{}, errors.New("setup: http source requires source.url")
 	}
