@@ -75,6 +75,8 @@ func rootCommand() *cobra.Command {
 						state, err = release.FetchGitea(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
 					} else if localSetup.SourceProvider == "azure-git-tag" {
 						state, err = release.FetchAzureGitTag(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
+					} else if localSetup.SourceProvider == "azure-artifact" {
+						state, err = release.FetchAzureArtifact(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
 					} else {
 						state, err = release.Fetch(cmd.Context(), local, localSetup.SourceURL)
 					}
