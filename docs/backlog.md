@@ -21,6 +21,11 @@ implementation must keep discovery separate from acquisition, preparation and
 activation, retain the offline local-artifact path, and avoid restarting an
 unchanged release.
 
+Bitbucket requires a separate source-mode decision because Bitbucket Cloud
+provides repository downloads and tags rather than a release resource. See
+[ADR-0019](adr/0019-bitbucket-source-modes.md); do not map an unversioned
+download collection to the `latest` release selector.
+
 ## Observability Collector managed by Deploy Agent
 
 Status: External endpoint implemented; managed Collector proposed
