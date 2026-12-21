@@ -15,15 +15,15 @@ different trust and rollout model.
 ## Decision
 
 Do not add a `bitbucket-release` provider that pretends Bitbucket has releases.
-When Bitbucket support is implemented, expose an explicit source mode with one
+Bitbucket support exposes explicit source modes with one
 of these semantics:
 
 1. `bitbucket-download`: select an exact repository download filename and verify
    it with the setup-local SHA-256 pin. The download is not claimed to be a
    release or tag.
-2. `bitbucket-tag`: select an explicit tag and acquire a documented archive or
-   artifact for that tag. `latest` is not allowed unless a deterministic tag
-   ordering policy is explicitly defined.
+2. `bitbucket-tag`: select an explicit tag and acquire one repository artifact
+   at an absolute path through the Bitbucket source API. `latest` is not
+   allowed unless a deterministic tag ordering policy is explicitly defined.
 
 Both modes must use the same vault token references, bounded acquisition,
 redirect policy, and staging path as the existing release providers.
