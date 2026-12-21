@@ -66,24 +66,7 @@ func rootCommand() *cobra.Command {
 					if localSetup.SourceURL == "" && localSetup.SourceProvider == "" {
 						return errors.New("--artifact is required unless a source provider is configured")
 					}
-					var state string
-					if localSetup.SourceProvider == "github-release" {
-						state, err = release.FetchGitHub(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
-					} else if localSetup.SourceProvider == "gitlab-release" {
-						state, err = release.FetchGitLab(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
-					} else if localSetup.SourceProvider == "gitea-release" {
-						state, err = release.FetchGitea(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
-					} else if localSetup.SourceProvider == "bitbucket-download" {
-						state, err = release.FetchBitbucketDownload(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceAsset)
-					} else if localSetup.SourceProvider == "bitbucket-tag" {
-						state, err = release.FetchBitbucketTag(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
-					} else if localSetup.SourceProvider == "azure-git-tag" {
-						state, err = release.FetchAzureGitTag(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
-					} else if localSetup.SourceProvider == "azure-artifact" {
-						state, err = release.FetchAzureArtifact(cmd.Context(), local, localSetup.SourceRepo, localSetup.SourceRelease, localSetup.SourceAsset)
-					} else {
-						state, err = release.Fetch(cmd.Context(), local, localSetup.SourceURL)
-					}
+					state, err := release.FetchConfigured(cmd.Context(), local)
 					if err != nil {
 						return err
 					}
