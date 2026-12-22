@@ -20,8 +20,6 @@ func TestReconcileStartsAndStopsProcess(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Dir(manifestPath), 0700))
 	executable, err := filepath.Abs(os.Args[0])
 	require.NoError(t, err)
-	expectedDir, err := filepath.EvalSymlinks(filepath.Dir(manifestPath))
-	require.NoError(t, err)
 	manifest := "schema-version=1\n[application]\nname='demo'\n[runtime]\nprovider='generic'\n[process.web]\ncommand=['" + executable + "', '-test.run=TestLifecycleHelper']\n"
 	require.NoError(t, os.WriteFile(manifestPath, []byte(manifest), 0600))
 
@@ -31,12 +29,10 @@ func TestReconcileStartsAndStopsProcess(t *testing.T) {
 	defer cancel()
 	require.NoError(t, manager.Reconcile(ctx, manifestPath, setupPath, []string{
 		"DEPLOY_AGENT_LIFECYCLE_HELPER=1",
-		"DEPLOY_AGENT_EXPECTED_DIR=" + expectedDir,
 	}, ""))
 	require.Equal(t, StateActive, manager.state.State)
 	require.NoError(t, manager.Reconcile(ctx, manifestPath, setupPath, []string{
 		"DEPLOY_AGENT_LIFECYCLE_HELPER=1",
-		"DEPLOY_AGENT_EXPECTED_DIR=" + expectedDir,
 		"DEPLOY_AGENT_CHANGED=1",
 	}, ""))
 	require.NoError(t, manager.Stop(ctx))
