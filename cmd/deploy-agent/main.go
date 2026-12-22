@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/huh"
+	adminservice "github.com/guionardo/deploy-agent/internal/admin"
 	"github.com/guionardo/deploy-agent/internal/config"
 	"github.com/guionardo/deploy-agent/internal/lifecycle"
 	"github.com/guionardo/deploy-agent/internal/proxy"
@@ -55,6 +56,7 @@ func rootCommand() *cobra.Command {
 	root.AddCommand(tuiCommand())
 	root.AddCommand(environmentCommand(), secretCommand())
 	root.AddCommand(updateCommand())
+	root.AddCommand(adminCommand())
 	root.AddCommand(proxyCommand())
 	root.AddCommand(serveCommand(), prepareCommand(), releaseCommand(), fetchCommand())
 	for _, name := range []string{"status", "reconcile"} {
@@ -270,6 +272,7 @@ func tuiCommand() *cobra.Command {
 			if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
 				return errors.New("tui: interactive dashboard requires a terminal")
 			}
+			admin := adminservice.New(setupPath)
 			for {
 				summary, err := setupStatus(setupPath)
 				if err != nil {
@@ -303,57 +306,44 @@ func tuiCommand() *cobra.Command {
 					}
 					fmt.Fprintf(cmd.OutOrStdout(), "Reconciled: %s\n", state)
 				case "update-status":
-					candidate, err := release.LoadCandidate(setupPath)
-					if errors.Is(err, os.ErrNotExist) {
-						fmt.Fprintln(cmd.OutOrStdout(), "Candidate: none")
-						continue
-					}
+					status, err := admin.Status()
 					if err != nil {
+						if errors.Is(err, os.ErrNotExist) {
+							fmt.Fprintln(cmd.OutOrStdout(), "Candidate: none")
+							continue
+						}
 						return err
 					}
-					id, err := candidate.ID()
-					if err != nil {
-						return err
-					}
-					actionName := "none"
-					if authorization, authErr := release.LoadCandidateAuthorization(setupPath); authErr == nil && authorization.Candidate == id {
-						actionName = authorization.Action
-					} else if authErr != nil && !errors.Is(authErr, os.ErrNotExist) {
-						return authErr
-					}
-					fmt.Fprintf(cmd.OutOrStdout(), "Candidate: %s release=%s authorization=%s\n", id, candidate.Release, actionName)
+					fmt.Fprintf(cmd.OutOrStdout(), "Candidate: %s release=%s authorization=%s\n", status.Candidate, status.Release, status.Authorization)
 				case "update-approve", "update-reject":
 					actionName := strings.TrimPrefix(action, "update-")
-					authorization, err := release.SetCandidateAuthorization(setupPath, actionName)
+					authorization, err := admin.Authorize(actionName)
 					if err != nil {
-						return err
-					}
-					if err := lifecycle.RecordAdministrative(cmd.Context(), setupPath, "release_candidate_"+actionName, authorization.Candidate, "success"); err != nil {
 						return err
 					}
 					fmt.Fprintf(cmd.OutOrStdout(), "Candidate %s: %s\n", actionName, authorization.Candidate)
 				case "env-list":
-					if err := displayEnvironment(cmd, setupPath); err != nil {
+					if err := displayEnvironment(cmd, admin); err != nil {
 						return err
 					}
 				case "env-set":
-					if err := editEnvironment(cmd.Context(), setupPath, false); err != nil {
+					if err := editEnvironment(cmd.Context(), admin, false); err != nil {
 						return err
 					}
 				case "env-unset":
-					if err := editEnvironment(cmd.Context(), setupPath, true); err != nil {
+					if err := editEnvironment(cmd.Context(), admin, true); err != nil {
 						return err
 					}
 				case "secret-list":
-					if err := displaySecrets(cmd, setupPath); err != nil {
+					if err := displaySecrets(cmd, admin); err != nil {
 						return err
 					}
 				case "secret-set":
-					if err := editSecret(cmd.Context(), setupPath, false); err != nil {
+					if err := editSecret(cmd.Context(), admin, false); err != nil {
 						return err
 					}
 				case "secret-unset":
-					if err := editSecret(cmd.Context(), setupPath, true); err != nil {
+					if err := editSecret(cmd.Context(), admin, true); err != nil {
 						return err
 					}
 				case "exit":
@@ -366,8 +356,8 @@ func tuiCommand() *cobra.Command {
 	return command
 }
 
-func displayEnvironment(cmd *cobra.Command, setupPath string) error {
-	values, err := setupstore.EnvList(setupPath)
+func displayEnvironment(cmd *cobra.Command, admin *adminservice.Service) error {
+	values, err := admin.EnvList()
 	if err != nil {
 		return err
 	}
@@ -382,8 +372,8 @@ func displayEnvironment(cmd *cobra.Command, setupPath string) error {
 	return nil
 }
 
-func displaySecrets(cmd *cobra.Command, setupPath string) error {
-	names, err := setupstore.SecretList(setupPath)
+func displaySecrets(cmd *cobra.Command, admin *adminservice.Service) error {
+	names, err := admin.SecretList()
 	if err != nil {
 		return err
 	}
@@ -393,7 +383,7 @@ func displaySecrets(cmd *cobra.Command, setupPath string) error {
 	return nil
 }
 
-func editEnvironment(ctx context.Context, setupPath string, unset bool) error {
+func editEnvironment(ctx context.Context, admin *adminservice.Service, unset bool) error {
 	name, value := "", ""
 	fields := []huh.Field{huh.NewInput().Title("Environment name").Value(&name)}
 	if !unset {
@@ -403,12 +393,12 @@ func editEnvironment(ctx context.Context, setupPath string, unset bool) error {
 		return err
 	}
 	if unset {
-		return setupstore.EnvUnset(setupPath, name)
+		return admin.EnvUnset(name)
 	}
-	return setupstore.EnvSet(setupPath, name, value)
+	return admin.EnvSet(name, value)
 }
 
-func editSecret(ctx context.Context, setupPath string, unset bool) error {
+func editSecret(ctx context.Context, admin *adminservice.Service, unset bool) error {
 	name, value := "", ""
 	fields := []huh.Field{huh.NewInput().Title("Secret name").Value(&name)}
 	if !unset {
@@ -418,9 +408,9 @@ func editSecret(ctx context.Context, setupPath string, unset bool) error {
 		return err
 	}
 	if unset {
-		return setupstore.SecretUnset(setupPath, name)
+		return admin.SecretUnset(name)
 	}
-	return setupstore.SecretSet(setupPath, name, value)
+	return admin.SecretSet(name, value)
 }
 
 func setupStatus(setupPath string) (string, error) {
@@ -866,6 +856,42 @@ func updateCommand() *cobra.Command {
 	}
 	update.PersistentFlags().StringVar(&setupPath, "setup", "setup.toml", "local setup file")
 	return update
+}
+
+func adminCommand() *cobra.Command {
+	var setupPath, listen, tokenFile string
+	admin := &cobra.Command{Use: "admin", Short: "Run the authenticated local administration service"}
+	serve := &cobra.Command{
+		Use:  "serve",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if strings.TrimSpace(tokenFile) == "" {
+				return errors.New("admin serve: --token-file is required")
+			}
+			data, err := os.ReadFile(tokenFile)
+			if err != nil {
+				return errors.New("admin serve: read token file")
+			}
+			token := strings.TrimSpace(string(data))
+			if token == "" {
+				return errors.New("admin serve: token file is empty")
+			}
+			server := &http.Server{Addr: listen, Handler: adminservice.New(setupPath).Handler(token)}
+			go func() {
+				<-cmd.Context().Done()
+				_ = server.Shutdown(context.Background())
+			}()
+			if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				return fmt.Errorf("admin serve: %w", err)
+			}
+			return nil
+		},
+	}
+	serve.Flags().StringVar(&setupPath, "setup", "setup.toml", "local setup file")
+	serve.Flags().StringVar(&listen, "listen", "127.0.0.1:8765", "loopback listen address")
+	serve.Flags().StringVar(&tokenFile, "token-file", "", "file containing the bearer token")
+	admin.AddCommand(serve)
+	return admin
 }
 
 func secretInput(cmd *cobra.Command, prompt bool) (string, error) {
