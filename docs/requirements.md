@@ -22,6 +22,7 @@ Requirement IDs are stable. A requirement is not a claim that implementation or 
 | REQ-014 | Log lifecycle transitions and outcomes locally and support optional event publication through observability, including OpenTelemetry. | QS-018, QS-020 | [ADR-0014](adr/0014-observability-and-opentelemetry.md) |
 | REQ-015 | Authenticate and authorize local administrative requests. | QS-014 | [ADR-0015](adr/0015-source-trust-and-execution-security.md) |
 | REQ-016 | Distribute the project under Apache-2.0. | QS-019 | [ADR-0016](adr/0016-apache-2-0-licensing.md) |
+| REQ-017 | Authorize release updates through explicit policy and optional maintenance windows without activating an unapproved candidate. | QS-021 | [ADR-0022](adr/0022-update-authorization-and-maintenance-windows.md) |
 
 ## Non-goals for this PR
 

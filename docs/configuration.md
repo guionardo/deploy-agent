@@ -7,6 +7,8 @@
 - [Application manifest](../examples/deploy-agent.toml) requires nonblank `application.name`, `runtime.provider` and a string array `process.web.command` starting with an executable name. Optional fields are `runtime.version` (string) and `process.web.health.path` (absolute path without query or fragment). Executable availability is checked during lifecycle reconciliation before a process starts. The implemented runtime boundary currently supports `generic` and `python-uv`; `python-uv` commands must start with `uv`.
 - [Local setup](../examples/setup.toml) requires a nonblank `setup.name`. Optional `update.retain-releases` counts previous releases and must be at least one when supplied. Optional `[observability].endpoint` publishes sanitized lifecycle events through OTLP/HTTP; HTTPS is required for remote endpoints, while HTTP is accepted only for loopback. Set `observability.inject-endpoint = true` to inject that endpoint as `OTEL_EXPORTER_OTLP_ENDPOINT` into the application unless the manifest or CLI already supplies the variable. Optional `[secrets]` selects `file` (default) or `os`; the latter uses the host credential store with its configured service and account. Validation performs no cleanup.
 
+Update policy and maintenance-window fields are specified by [ADR-0022](adr/0022-update-authorization-and-maintenance-windows.md) but are not accepted by the current validator until the discovery implementation lands.
+
 Schema versions describe format compatibility. Each file can change independently without a schema bump. Tracking applied revisions belongs to reconciliation. Parser diagnostics omit input excerpts to avoid disclosing values.
 
 ## Local artifact
