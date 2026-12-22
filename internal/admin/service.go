@@ -35,6 +35,8 @@ type Status struct {
 }
 
 func (s *Service) Status() (Status, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	return s.statusAt(time.Now().UTC())
 }
 
@@ -80,8 +82,16 @@ func (s *Service) Authorize(action string) (release.CandidateAuthorization, erro
 	return authorization, nil
 }
 
-func (s *Service) EnvList() (map[string]string, error) { return setupstore.EnvList(s.setupPath) }
-func (s *Service) SecretList() ([]string, error)       { return setupstore.SecretList(s.setupPath) }
+func (s *Service) EnvList() (map[string]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return setupstore.EnvList(s.setupPath)
+}
+func (s *Service) SecretList() ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return setupstore.SecretList(s.setupPath)
+}
 func (s *Service) EnvSet(name, value string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
