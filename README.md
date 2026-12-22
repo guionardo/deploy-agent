@@ -34,9 +34,10 @@ For a simple interactive status view, run:
 deploy-agent tui --setup setup.toml
 ```
 
-The dashboard is read-only in this version. It reports the configured source,
-staged releases, and active release without starting or changing the
-application.
+The status view is read-only and reports the configured source, staged
+releases, and active release without starting or changing the application. The
+same menu can list, set, and remove environment values and secret names; secret
+values are entered masked and are never listed.
 
 ## Stage a local artifact
 

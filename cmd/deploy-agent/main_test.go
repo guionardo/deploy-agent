@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/guionardo/deploy-agent/internal/release"
+	"github.com/guionardo/deploy-agent/internal/setupstore"
 	"github.com/stretchr/testify/require"
 )
 
@@ -126,6 +127,20 @@ func TestSetupStatusWithoutReleasePin(t *testing.T) {
 	status, err := setupStatus(setupPath)
 	require.NoError(t, err)
 	require.Equal(t, "Setup: demo\nSource: \nRelease: no release pin configured\nPrepared releases: 0\nActive release: none", status)
+}
+
+func TestDisplaySecretsDoesNotExposeValues(t *testing.T) {
+	dir := t.TempDir()
+	setupPath := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(setupPath, []byte("schema-version=1\n[setup]\nname='demo'\n"), 0600))
+	require.NoError(t, setupstore.SecretSet(setupPath, "API_TOKEN", "sensitive-value"))
+
+	cmd := rootCommand()
+	var output bytes.Buffer
+	cmd.SetOut(&output)
+	require.NoError(t, displaySecrets(cmd, setupPath))
+	require.Equal(t, "API_TOKEN\n", output.String())
+	require.NotContains(t, output.String(), "sensitive-value")
 }
 
 func TestSetupValuesAndSecrets(t *testing.T) {
