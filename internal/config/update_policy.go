@@ -5,6 +5,44 @@ import (
 	"time"
 )
 
+// AuthorizationDecision is the policy result for one installation request.
+type AuthorizationDecision string
+
+const (
+	DecisionManual     AuthorizationDecision = "manual"
+	DecisionPending    AuthorizationDecision = "pending"
+	DecisionAuthorized AuthorizationDecision = "authorized"
+	DecisionScheduled  AuthorizationDecision = "scheduled"
+)
+
+// InstallationDecision applies the update policy without performing an
+// installation. explicit means an operator supplied the required command or
+// approval for this candidate.
+func (p UpdatePolicy) InstallationDecision(at time.Time, explicit bool) AuthorizationDecision {
+	switch p.Mode {
+	case "manual":
+		if explicit {
+			return DecisionAuthorized
+		}
+		return DecisionManual
+	case "prompt":
+		if !explicit {
+			return DecisionPending
+		}
+		if p.Window == nil || p.WithinWindow(at) {
+			return DecisionAuthorized
+		}
+		return DecisionScheduled
+	case "automatic":
+		if p.WithinWindow(at) {
+			return DecisionAuthorized
+		}
+		return DecisionScheduled
+	default:
+		return DecisionManual
+	}
+}
+
 // WithinWindow reports whether an instant falls inside the configured local
 // maintenance window. For overnight windows, the configured day is the day on
 // which the window starts.
