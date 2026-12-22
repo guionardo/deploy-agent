@@ -66,31 +66,48 @@ func rootCommand() *cobra.Command {
 			Args: cobra.NoArgs,
 			RunE: func(cmd *cobra.Command, _ []string) error {
 				if name == "reconcile" {
-					if discover && (artifact != "" || watch) {
-						return errors.New("--discover cannot be combined with --artifact or --watch")
+					if watch && interval < time.Second {
+						return errors.New("--interval must be at least 1s")
+					}
+					if discover && artifact != "" {
+						return errors.New("--discover cannot be combined with --artifact")
 					}
 					if discover {
-						result, err := release.DiscoverConfiguredWithStatus(cmd.Context(), local)
-						if err != nil {
-							status := release.DiscoveryStatusFromError(err)
-							_ = lifecycle.RecordDiscovery(cmd.Context(), local, string(status), "", "failure")
-							return fmt.Errorf("discovery %s: %w", status, err)
+						for {
+							result, err := release.DiscoverConfiguredWithStatus(cmd.Context(), local)
+							if err != nil {
+								status := release.DiscoveryStatusFromError(err)
+								_ = lifecycle.RecordDiscovery(cmd.Context(), local, string(status), "", "failure")
+								if !watch {
+									return fmt.Errorf("discovery %s: %w", status, err)
+								}
+								fmt.Fprintf(cmd.ErrOrStderr(), "discovery %s: %v\n", status, err)
+							} else {
+								id, err := result.Candidate.ID()
+								if err != nil {
+									return err
+								}
+								if err := lifecycle.RecordDiscovery(cmd.Context(), local, string(result.Status), id, "success"); err != nil {
+									return fmt.Errorf("discovery: record event: %w", err)
+								}
+								cmd.Printf("discovered status=%s %s release=%s digest=%s\n", result.Status, id, result.Candidate.Release, result.Candidate.Digest)
+							}
+							if !watch {
+								return nil
+							}
+							timer := time.NewTimer(interval)
+							select {
+							case <-cmd.Context().Done():
+								if !timer.Stop() {
+									<-timer.C
+								}
+								return nil
+							case <-timer.C:
+							}
 						}
-						id, err := result.Candidate.ID()
-						if err != nil {
-							return err
-						}
-						if err := lifecycle.RecordDiscovery(cmd.Context(), local, string(result.Status), id, "success"); err != nil {
-							return fmt.Errorf("discovery: record event: %w", err)
-						}
-						cmd.Printf("discovered status=%s %s release=%s digest=%s\n", result.Status, id, result.Candidate.Release, result.Candidate.Digest)
-						return nil
 					}
 					if watch && artifact != "" {
 						return errors.New("--watch cannot be combined with --artifact")
-					}
-					if watch && interval < time.Second {
-						return errors.New("--interval must be at least 1s")
 					}
 					for {
 						state, err := reconcileOnce(cmd, local, artifact)

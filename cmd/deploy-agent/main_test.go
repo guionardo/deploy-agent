@@ -82,6 +82,26 @@ func TestReconcileDiscoverPersistsReleaseCandidate(t *testing.T) {
 	require.Contains(t, output.String(), "discovered status=unchanged ")
 }
 
+func TestReconcileDiscoverWatchStopsOnContextCancellation(t *testing.T) {
+	t.Chdir(t.TempDir())
+	ctx, cancel := context.WithCancel(context.Background())
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"tag_name":"v1.2.3","assets":{"links":[{"name":"app.zip"}]}}`))
+		time.AfterFunc(20*time.Millisecond, cancel)
+	}))
+	defer server.Close()
+	require.NoError(t, os.WriteFile("setup.toml", []byte("schema-version=1\n[source]\nprovider='gitlab-release'\nrepository='group/project'\nasset='app.zip'\nendpoint='"+server.URL+"'\ntoken='secret:GITLAB_TOKEN'\nsha256='"+strings.Repeat("a", 64)+"'\n[setup]\nname='demo'\n"), 0600))
+	require.NoError(t, setupstore.SecretSet("setup.toml", "GITLAB_TOKEN", "test-token"))
+
+	cmd := rootCommand()
+	var output bytes.Buffer
+	cmd.SetOut(&output)
+	cmd.SetContext(ctx)
+	cmd.SetArgs([]string{"reconcile", "--discover", "--watch", "--interval", "1s"})
+	require.NoError(t, cmd.Execute())
+	require.Contains(t, output.String(), "discovered status=new ")
+}
+
 func TestReconcileWatchStopsOnContextCancellation(t *testing.T) {
 	t.Chdir(t.TempDir())
 	const pin = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
