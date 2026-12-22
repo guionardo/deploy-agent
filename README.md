@@ -28,6 +28,7 @@ does not install or activate an application, does not overwrite existing
 files, and asks only for secret references; secret values remain managed by
 the setup secret commands. It can also add application environment references
 such as `PUBLIC_URL=env:PUBLIC_URL` and `API_TOKEN=secret:API_TOKEN`.
+Before writing, it presents a review summary and requires confirmation.
 
 For a simple interactive status view, run:
 

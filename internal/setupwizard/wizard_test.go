@@ -58,3 +58,9 @@ func TestManifestTOMLRejectsMalformedEnvironmentReference(t *testing.T) {
 	_, err := manifestTOML(Values{Command: "demo-server", Environment: "BROKEN"})
 	require.ErrorContains(t, err, "environment references")
 }
+
+func TestSummaryDoesNotIncludeSecretValues(t *testing.T) {
+	summary := Summary(Values{ApplicationName: "demo", SourceProvider: "github-release", TokenRef: "API_TOKEN"})
+	require.Contains(t, summary, "API_TOKEN")
+	require.NotContains(t, summary, "secret-value")
+}
