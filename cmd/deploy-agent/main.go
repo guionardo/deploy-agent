@@ -230,6 +230,7 @@ func tuiCommand() *cobra.Command {
 				if err := huh.NewForm(huh.NewGroup(
 					huh.NewNote().Title("Deploy Agent status").Description(summary),
 					huh.NewSelect[string]().Title("Action").Options(
+						huh.NewOption("Reconcile configured source", "reconcile"),
 						huh.NewOption("Refresh status", "refresh"),
 						huh.NewOption("List environment values", "env-list"),
 						huh.NewOption("Set environment value", "env-set"),
@@ -243,6 +244,12 @@ func tuiCommand() *cobra.Command {
 					return err
 				}
 				switch action {
+				case "reconcile":
+					state, err := release.ReconcileConfigured(cmd.Context(), setupPath)
+					if err != nil {
+						return err
+					}
+					fmt.Fprintf(cmd.OutOrStdout(), "Reconciled: %s\n", state)
 				case "env-list":
 					if err := displayEnvironment(cmd, setupPath); err != nil {
 						return err
