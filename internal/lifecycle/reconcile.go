@@ -354,11 +354,21 @@ func (m *Manager) recordEventOutcome(kind, revision, outcome string) error {
 // RecordDiscovery writes a sanitized release-discovery event to the setup
 // lifecycle log and publishes it when observability is configured.
 func RecordDiscovery(ctx context.Context, setupPath, status, revision, outcome string) error {
+	return recordAdministrative(ctx, setupPath, "release_discovery_"+status, revision, outcome)
+}
+
+// RecordAdministrative writes a sanitized local administrative event and
+// publishes it when observability is configured.
+func RecordAdministrative(ctx context.Context, setupPath, kind, revision, outcome string) error {
+	return recordAdministrative(ctx, setupPath, kind, revision, outcome)
+}
+
+func recordAdministrative(ctx context.Context, setupPath, kind, revision, outcome string) error {
 	manager, err := New(setupPath)
 	if err != nil {
 		return err
 	}
-	eventErr := manager.recordEventOutcome("release_discovery_"+status, revision, outcome)
+	eventErr := manager.recordEventOutcome(kind, revision, outcome)
 	closeErr := manager.Close(ctx)
 	if eventErr != nil {
 		return eventErr

@@ -54,6 +54,7 @@ func rootCommand() *cobra.Command {
 	root.AddCommand(setupCommand())
 	root.AddCommand(tuiCommand())
 	root.AddCommand(environmentCommand(), secretCommand())
+	root.AddCommand(updateCommand())
 	root.AddCommand(proxyCommand())
 	root.AddCommand(serveCommand(), prepareCommand(), releaseCommand(), fetchCommand())
 	for _, name := range []string{"status", "reconcile"} {
@@ -756,6 +757,31 @@ func secretCommand() *cobra.Command {
 		secret.AddCommand(cmd)
 	}
 	return secret
+}
+
+func updateCommand() *cobra.Command {
+	var setupPath string
+	update := &cobra.Command{Use: "update", Short: "Approve or reject the current release candidate"}
+	for _, action := range []string{"approve", "reject"} {
+		name := action
+		update.AddCommand(&cobra.Command{
+			Use:  name,
+			Args: cobra.NoArgs,
+			RunE: func(cmd *cobra.Command, _ []string) error {
+				authorization, err := release.SetCandidateAuthorization(setupPath, name)
+				if err != nil {
+					return err
+				}
+				if err := lifecycle.RecordAdministrative(cmd.Context(), setupPath, "release_candidate_"+name, authorization.Candidate, "success"); err != nil {
+					return fmt.Errorf("update: record event: %w", err)
+				}
+				cmd.Printf("%s candidate=%s\n", name, authorization.Candidate)
+				return nil
+			},
+		})
+	}
+	update.PersistentFlags().StringVar(&setupPath, "setup", "setup.toml", "local setup file")
+	return update
 }
 
 func secretInput(cmd *cobra.Command, prompt bool) (string, error) {
