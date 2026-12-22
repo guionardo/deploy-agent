@@ -47,8 +47,8 @@ Native artifacts preserve portability across the supported operating systems,
 while exact digest pinning adds an explicit update step. The external mode
 continues to cover installations that do not want those costs.
 
-No Collector lifecycle implementation is implied by this ADR. It must be added
-as a separate change with qualification for artifact verification, startup,
+This ADR does not define the complete Collector lifecycle implementation. The
+implementation is a separate change with qualification for artifact verification, startup,
 readiness, restart, shutdown, endpoint injection, secret redaction, resource
 limits and telemetry outage behavior on Linux, Windows and macOS.
 

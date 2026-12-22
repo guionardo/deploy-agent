@@ -5,7 +5,7 @@
 `deploy-agent validate` supports the following configuration subset. Both documents require integer `schema-version = 1`. Unknown fields and unsupported versions fail validation. The validator does not execute processes; runtime lifecycle and process supervision are provided by `serve`.
 
 - [Application manifest](../examples/deploy-agent.toml) requires nonblank `application.name`, `runtime.provider` and a string array `process.web.command` starting with an executable name. Optional fields are `runtime.version` (string) and `process.web.health.path` (absolute path without query or fragment). Executable availability is checked during lifecycle reconciliation before a process starts. The implemented runtime boundary currently supports `generic` and `python-uv`; `python-uv` commands must start with `uv`.
-- [Local setup](../examples/setup.toml) requires a nonblank `setup.name`. Optional `update.retain-releases` counts previous releases and must be at least one when supplied. Optional `update.policy` accepts `manual` (default), `prompt`, or `automatic`; automatic policy requires an explicit `[update.window]` with an IANA timezone, weekdays, and distinct `HH:MM` start/end values. Overnight windows continue into the following day, while the configured weekday identifies the start of the window. These fields are validated and loaded but do not authorize installation yet. Optional `[data]` configures the first persistent-data recovery path: `kind = "sqlite"`, a relative `path`, and positive `retain-backups` (default 3). Optional `[observability].endpoint` publishes sanitized lifecycle events through OTLP/HTTP; HTTPS is required for remote endpoints, while HTTP is accepted only for loopback. Set `observability.inject-endpoint = true` to inject that endpoint as `OTEL_EXPORTER_OTLP_ENDPOINT` into the application unless the manifest or CLI already supplies the variable. Optional `[secrets]` selects `file` (default) or `os`; the latter uses the host credential store with its configured service and account. Validation performs no cleanup.
+- [Local setup](../examples/setup.toml) requires a nonblank `setup.name`. Optional `update.retain-releases` counts previous releases and must be at least one when supplied. Optional `update.policy` accepts `manual` (default), `prompt`, or `automatic`; automatic policy requires an explicit `[update.window]` with an IANA timezone, weekdays, and distinct `HH:MM` start/end values. Overnight windows continue into the following day, while the configured weekday identifies the start of the window. These fields are validated and loaded but do not authorize installation yet. Optional `[data]` configures the first persistent-data recovery path: `kind = "sqlite"`, a relative `path`, and positive `retain-backups` (default 3). Optional `[observability].endpoint` publishes sanitized lifecycle events through OTLP/HTTP; HTTPS is required for remote endpoints, while HTTP is accepted only for loopback. Set `observability.inject-endpoint = true` to inject that endpoint as `OTEL_EXPORTER_OTLP_ENDPOINT` into the application unless the manifest or CLI already supplies the variable. Optional `[observability.collector]` enables the setup-dedicated Collector mode; it requires a command, a 64-character SHA-256 digest, loopback OTLP endpoint and loopback readiness URL. Its process is supervised independently and failures do not block application activation. Optional `[secrets]` selects `file` (default) or `os`; the latter uses the host credential store with its configured service and account. Validation performs no cleanup.
 
 Update policy and maintenance-window fields are specified by [ADR-0022](adr/0022-update-authorization-and-maintenance-windows.md). They are validated and loaded for future authorization enforcement; the shared policy decision returns `manual`, `pending`, `authorized`, or `scheduled`, while discovery remains separate from installation.
 
@@ -127,6 +127,15 @@ retain-backups = 3
 endpoint = "http://127.0.0.1:4318/v1/logs"
 # inject endpoint into the application as OTEL_EXPORTER_OTLP_ENDPOINT
 # inject-endpoint = true
+
+# Optional setup-dedicated Collector. The executable must match the digest.
+# [observability.collector]
+# command = ["otelcol", "--config", "collector.yaml"]
+# sha256 = "<64-character-hex-digest>"
+# endpoint = "http://127.0.0.1:4318"
+# readiness = "http://127.0.0.1:13133/"
+# max-restarts = 2
+# backoff-ms = 100
 ```
 
 `app.env`:

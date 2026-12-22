@@ -9,7 +9,14 @@ import (
 const otelEndpointEnvironment = "OTEL_EXPORTER_OTLP_ENDPOINT"
 
 func injectObservabilityEndpoint(resolved map[string]string, baseEnv []string, setup config.Setup) {
-	if !setup.Observability.InjectEndpoint || setup.Observability.Endpoint == "" {
+	if !setup.Observability.InjectEndpoint {
+		return
+	}
+	endpoint := setup.Observability.Endpoint
+	if setup.Observability.Collector != nil {
+		endpoint = setup.Observability.Collector.Endpoint
+	}
+	if endpoint == "" {
 		return
 	}
 	if _, declared := resolved[otelEndpointEnvironment]; declared {
@@ -21,5 +28,5 @@ func injectObservabilityEndpoint(resolved map[string]string, baseEnv []string, s
 			return
 		}
 	}
-	resolved[otelEndpointEnvironment] = setup.Observability.Endpoint
+	resolved[otelEndpointEnvironment] = endpoint
 }

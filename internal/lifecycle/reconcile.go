@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guionardo/deploy-agent/internal/collector"
 	"github.com/guionardo/deploy-agent/internal/config"
 	"github.com/guionardo/deploy-agent/internal/environment"
 	"github.com/guionardo/deploy-agent/internal/health"
@@ -64,6 +65,7 @@ type Manager struct {
 	state     persistedState
 	proxy     *proxy.Proxy
 	publisher *observability.Publisher
+	collector *collector.Supervisor
 }
 
 // AttachProxy makes successful reconciliations switch traffic to the ready
@@ -107,8 +109,12 @@ func New(setupPath string) (*Manager, error) {
 		setupID:   setup.Name,
 		state:     persistedState{State: StateIdle},
 	}
-	if setup.Observability.Endpoint != "" {
-		manager.publisher, err = observability.New(setup.Observability.Endpoint)
+	observabilityEndpoint := setup.Observability.Endpoint
+	if setup.Observability.Collector != nil {
+		observabilityEndpoint = collectorLogsEndpoint(setup.Observability.Collector.Endpoint)
+	}
+	if observabilityEndpoint != "" {
+		manager.publisher, err = observability.New(observabilityEndpoint)
 		if err != nil {
 			return nil, fmt.Errorf("observability: %w", err)
 		}
@@ -119,8 +125,19 @@ func New(setupPath string) (*Manager, error) {
 	return manager, nil
 }
 
+func collectorLogsEndpoint(endpoint string) string {
+	if strings.HasSuffix(strings.TrimRight(endpoint, "/"), "/v1/logs") {
+		return endpoint
+	}
+	return strings.TrimRight(endpoint, "/") + "/v1/logs"
+}
+
 // Close flushes optional observability events without affecting lifecycle state.
 func (m *Manager) Close(ctx context.Context) error {
+	if m.collector != nil {
+		_ = m.collector.Stop(ctx)
+		m.collector = nil
+	}
 	if m.publisher == nil {
 		return nil
 	}
@@ -159,6 +176,7 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.operation = newOperationID()
+	m.ensureCollector(ctx, setupPath, setup)
 	if m.current != nil {
 		select {
 		case <-m.current.Done():
@@ -243,7 +261,7 @@ func (m *Manager) Stop(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.operation = newOperationID()
-	if m.current == nil {
+	if m.current == nil && m.collector == nil {
 		return m.transition(StateIdle, "stop_noop", m.state.Revision)
 	}
 	if err := m.transition(StateStopping, "stop_requested", m.state.Revision); err != nil {
@@ -255,12 +273,43 @@ func (m *Manager) Stop(ctx context.Context) error {
 			return errors.New("drain proxy")
 		}
 	}
-	if err := m.current.Stop(ctx); err != nil {
-		_ = m.transition(StateFailed, "stop_failed", m.state.Revision)
-		return errors.New("stop application process")
+	if m.current != nil {
+		if err := m.current.Stop(ctx); err != nil {
+			_ = m.transition(StateFailed, "stop_failed", m.state.Revision)
+			return errors.New("stop application process")
+		}
+		m.current = nil
 	}
-	m.current = nil
+	if m.collector != nil {
+		if err := m.collector.Stop(ctx); err != nil {
+			_ = m.recordEventOutcome("collector_stop_failed", m.state.Revision, "failure")
+		} else {
+			_ = m.recordEvent("collector_stopped", m.state.Revision)
+		}
+		m.collector = nil
+	}
 	return m.transition(StateIdle, "process_idle", "")
+}
+
+func (m *Manager) ensureCollector(ctx context.Context, setupPath string, setup config.Setup) {
+	if setup.Observability.Collector == nil || m.collector != nil {
+		return
+	}
+	value := setup.Observability.Collector
+	manager, err := collector.Start(ctx, collector.Spec{
+		Command:     value.Command,
+		Directory:   filepath.Dir(setupPath),
+		Readiness:   value.Readiness,
+		SHA256:      value.SHA256,
+		MaxRestarts: value.MaxRestarts,
+		Backoff:     value.Backoff,
+	})
+	if err != nil {
+		_ = m.recordEventOutcome("collector_start_failed", "", "failure")
+		return
+	}
+	m.collector = manager
+	_ = m.recordEvent("collector_started", "")
 }
 
 // Monitor reconciles and keeps the process running until the context is
