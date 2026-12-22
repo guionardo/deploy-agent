@@ -153,7 +153,7 @@ For `update.policy = "prompt"`, an observed candidate can be inspected with `dep
 
 The interactive `deploy-agent tui` exposes the same candidate status, approval, and rejection actions, and includes the current candidate authorization in its dashboard summary.
 
-The local administration service can be started with `deploy-agent admin serve --setup setup.toml --listen 127.0.0.1:8765 --token-file admin.token`. It accepts only the bearer token from that file and must remain bound to loopback; the token file is operator-managed and must be protected with host permissions.
+The local administration service can be started with `deploy-agent admin serve --setup setup.toml --listen 127.0.0.1:8765 --token-file admin.token`. It accepts only the bearer token from that file and must remain bound to loopback; the token file is operator-managed and must be protected with host permissions. Loopback HTTP is the deliberately portable local transport for Linux, Windows, and macOS; it is not an externally reachable service. `GET /v1/status` reports the candidate authorization and the resulting policy decision (`pending`, `authorized`, `scheduled`, or `rejected`), so a local client can show that an approved update is waiting for its maintenance window.
 
 Configuration and secret revisions are independent of application release revisions. Rotation must not require a new application release. Configuration changes must be reconciled atomically from the observer's perspective, with the old process retained until the new process passes its lifecycle gates.
 

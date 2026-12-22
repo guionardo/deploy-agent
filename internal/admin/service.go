@@ -9,7 +9,9 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"time"
 
+	"github.com/guionardo/deploy-agent/internal/config"
 	"github.com/guionardo/deploy-agent/internal/release"
 	"github.com/guionardo/deploy-agent/internal/setupstore"
 )
@@ -27,9 +29,14 @@ type Status struct {
 	Candidate     string `json:"candidate,omitempty"`
 	Release       string `json:"release,omitempty"`
 	Authorization string `json:"authorization"`
+	Decision      string `json:"decision,omitempty"`
 }
 
 func (s *Service) Status() (Status, error) {
+	return s.statusAt(time.Now().UTC())
+}
+
+func (s *Service) statusAt(at time.Time) (Status, error) {
 	candidate, err := release.LoadCandidate(s.setupPath)
 	if errors.Is(err, os.ErrNotExist) {
 		return Status{Authorization: "none"}, nil
@@ -41,13 +48,21 @@ func (s *Service) Status() (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
+	setup, err := config.LoadSetupConfig(s.setupPath)
+	if err != nil {
+		return Status{}, err
+	}
 	action := "none"
 	if authorization, authErr := release.LoadCandidateAuthorization(s.setupPath); authErr == nil && authorization.Candidate == id {
 		action = authorization.Action
 	} else if authErr != nil && !errors.Is(authErr, os.ErrNotExist) {
 		return Status{}, authErr
 	}
-	return Status{Candidate: id, Release: candidate.Release, Authorization: action}, nil
+	decision := string(setup.Update.InstallationDecision(at, action == "approve"))
+	if action == "reject" {
+		decision = "rejected"
+	}
+	return Status{Candidate: id, Release: candidate.Release, Authorization: action, Decision: decision}, nil
 }
 
 func (s *Service) Authorize(action string) (release.CandidateAuthorization, error) {

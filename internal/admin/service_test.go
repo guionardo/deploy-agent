@@ -65,3 +65,19 @@ func TestHandlerAuthenticatesAndHidesSecretValues(t *testing.T) {
 	require.Equal(t, http.StatusOK, response.StatusCode)
 	require.NoError(t, response.Body.Close())
 }
+
+func TestStatusReportsScheduledApproval(t *testing.T) {
+	dir := t.TempDir()
+	setup := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(setup, []byte("schema-version=1\n[setup]\nname='demo'\n[update]\npolicy='prompt'\n[update.window]\ntimezone='UTC'\ndays=['sunday']\nstart='02:00'\nend='04:00'\n"), 0600))
+	candidate := release.Candidate{Version: 1, Provider: "github-release", Release: "v1", ObservedAt: now()}
+	require.NoError(t, release.SaveCandidate(setup, candidate))
+	service := New(setup)
+	status, err := service.statusAt(time.Date(2026, time.December, 21, 12, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	require.Equal(t, "pending", status.Decision)
+	require.NoError(t, func() error { _, err := service.Authorize("approve"); return err }())
+	status, err = service.statusAt(time.Date(2026, time.December, 21, 12, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	require.Equal(t, "scheduled", status.Decision)
+}
