@@ -28,6 +28,16 @@ does not install or activate an application, does not overwrite existing
 files, and asks only for secret references; secret values remain managed by
 the setup secret commands.
 
+For a simple interactive status view, run:
+
+```sh
+deploy-agent tui --setup setup.toml
+```
+
+The dashboard is read-only in this version. It reports the configured source,
+staged releases, and active release without starting or changing the
+application.
+
 ## Stage a local artifact
 
 In a dedicated setup directory, add a trusted [SHA-256 pin](docs/configuration.md#local-artifact) to `setup.toml`. With the CLI built and on your PATH, run the following commands.
