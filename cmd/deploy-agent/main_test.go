@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	adminservice "github.com/guionardo/deploy-agent/internal/admin"
 	"github.com/guionardo/deploy-agent/internal/release"
 	"github.com/guionardo/deploy-agent/internal/setupstore"
 	"github.com/stretchr/testify/require"
@@ -200,7 +201,7 @@ func TestDisplaySecretsDoesNotExposeValues(t *testing.T) {
 	cmd := rootCommand()
 	var output bytes.Buffer
 	cmd.SetOut(&output)
-	require.NoError(t, displaySecrets(cmd, setupPath))
+	require.NoError(t, displaySecrets(cmd, adminservice.New(setupPath)))
 	require.Equal(t, "API_TOKEN\n", output.String())
 	require.NotContains(t, output.String(), "sensitive-value")
 }

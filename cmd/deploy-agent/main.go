@@ -326,27 +326,27 @@ func tuiCommand() *cobra.Command {
 					}
 					fmt.Fprintf(cmd.OutOrStdout(), "Candidate %s: %s\n", actionName, authorization.Candidate)
 				case "env-list":
-					if err := displayEnvironment(cmd, setupPath); err != nil {
+					if err := displayEnvironment(cmd, admin); err != nil {
 						return err
 					}
 				case "env-set":
-					if err := editEnvironment(cmd.Context(), setupPath, false); err != nil {
+					if err := editEnvironment(cmd.Context(), admin, false); err != nil {
 						return err
 					}
 				case "env-unset":
-					if err := editEnvironment(cmd.Context(), setupPath, true); err != nil {
+					if err := editEnvironment(cmd.Context(), admin, true); err != nil {
 						return err
 					}
 				case "secret-list":
-					if err := displaySecrets(cmd, setupPath); err != nil {
+					if err := displaySecrets(cmd, admin); err != nil {
 						return err
 					}
 				case "secret-set":
-					if err := editSecret(cmd.Context(), setupPath, false); err != nil {
+					if err := editSecret(cmd.Context(), admin, false); err != nil {
 						return err
 					}
 				case "secret-unset":
-					if err := editSecret(cmd.Context(), setupPath, true); err != nil {
+					if err := editSecret(cmd.Context(), admin, true); err != nil {
 						return err
 					}
 				case "exit":
@@ -359,8 +359,8 @@ func tuiCommand() *cobra.Command {
 	return command
 }
 
-func displayEnvironment(cmd *cobra.Command, setupPath string) error {
-	values, err := setupstore.EnvList(setupPath)
+func displayEnvironment(cmd *cobra.Command, admin *adminservice.Service) error {
+	values, err := admin.EnvList()
 	if err != nil {
 		return err
 	}
@@ -375,8 +375,8 @@ func displayEnvironment(cmd *cobra.Command, setupPath string) error {
 	return nil
 }
 
-func displaySecrets(cmd *cobra.Command, setupPath string) error {
-	names, err := setupstore.SecretList(setupPath)
+func displaySecrets(cmd *cobra.Command, admin *adminservice.Service) error {
+	names, err := admin.SecretList()
 	if err != nil {
 		return err
 	}
@@ -386,7 +386,7 @@ func displaySecrets(cmd *cobra.Command, setupPath string) error {
 	return nil
 }
 
-func editEnvironment(ctx context.Context, setupPath string, unset bool) error {
+func editEnvironment(ctx context.Context, admin *adminservice.Service, unset bool) error {
 	name, value := "", ""
 	fields := []huh.Field{huh.NewInput().Title("Environment name").Value(&name)}
 	if !unset {
@@ -396,12 +396,12 @@ func editEnvironment(ctx context.Context, setupPath string, unset bool) error {
 		return err
 	}
 	if unset {
-		return setupstore.EnvUnset(setupPath, name)
+		return admin.EnvUnset(name)
 	}
-	return setupstore.EnvSet(setupPath, name, value)
+	return admin.EnvSet(name, value)
 }
 
-func editSecret(ctx context.Context, setupPath string, unset bool) error {
+func editSecret(ctx context.Context, admin *adminservice.Service, unset bool) error {
 	name, value := "", ""
 	fields := []huh.Field{huh.NewInput().Title("Secret name").Value(&name)}
 	if !unset {
@@ -411,9 +411,9 @@ func editSecret(ctx context.Context, setupPath string, unset bool) error {
 		return err
 	}
 	if unset {
-		return setupstore.SecretUnset(setupPath, name)
+		return admin.SecretUnset(name)
 	}
-	return setupstore.SecretSet(setupPath, name, value)
+	return admin.SecretSet(name, value)
 }
 
 func setupStatus(setupPath string) (string, error) {
