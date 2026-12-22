@@ -15,11 +15,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/huh"
 	"github.com/guionardo/deploy-agent/internal/config"
 	"github.com/guionardo/deploy-agent/internal/lifecycle"
 	"github.com/guionardo/deploy-agent/internal/proxy"
 	"github.com/guionardo/deploy-agent/internal/release"
 	"github.com/guionardo/deploy-agent/internal/setupstore"
+	"github.com/guionardo/deploy-agent/internal/setupwizard"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -49,6 +51,7 @@ func rootCommand() *cobra.Command {
 	validate.Flags().StringVar(&manifest, "manifest", "deploy-agent.toml", "application manifest file")
 	validate.Flags().StringVar(&setup, "setup", "setup.toml", "local setup file")
 	root.AddCommand(validate)
+	root.AddCommand(setupCommand())
 	root.AddCommand(environmentCommand(), secretCommand())
 	root.AddCommand(proxyCommand())
 	root.AddCommand(serveCommand(), prepareCommand(), releaseCommand(), fetchCommand())
@@ -109,6 +112,90 @@ func rootCommand() *cobra.Command {
 		root.AddCommand(cmd)
 	}
 	return root
+}
+
+func setupCommand() *cobra.Command {
+	var manifestPath, setupPath string
+	command := &cobra.Command{
+		Use:   "setup",
+		Short: "Create an application manifest and local setup with an interactive wizard",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
+				return errors.New("setup: interactive wizard requires a terminal")
+			}
+			values := setupwizard.Values{RuntimeProvider: "generic", SourceProvider: "none"}
+			if err := huh.NewForm(
+				huh.NewGroup(
+					huh.NewInput().Title("Application name").Value(&values.ApplicationName).Validate(requiredField("application name")),
+					huh.NewSelect[string]().Title("Runtime provider").Options(
+						huh.NewOption("Generic executable", "generic"),
+						huh.NewOption("Python with uv", "python-uv"),
+					).Value(&values.RuntimeProvider),
+					huh.NewInput().Title("Web executable").Description("Executable used to start the web process").Value(&values.Command).Validate(requiredField("web executable")),
+					huh.NewText().Title("Web arguments").Description("Optional; enter one argument per line").Value(&values.Arguments),
+					huh.NewInput().Title("Setup name").Description("Leave empty to use the application name").Value(&values.SetupName),
+				),
+			).Run(); err != nil {
+				return err
+			}
+			if values.SetupName == "" {
+				values.SetupName = values.ApplicationName
+			}
+			if err := huh.NewForm(
+				huh.NewGroup(
+					huh.NewSelect[string]().Title("Release source").Options(
+						huh.NewOption("Local artifact only", "none"),
+						huh.NewOption("HTTP download", "http"),
+						huh.NewOption("GitHub Release", "github-release"),
+						huh.NewOption("GitLab Release", "gitlab-release"),
+						huh.NewOption("Gitea Release", "gitea-release"),
+						huh.NewOption("Bitbucket download", "bitbucket-download"),
+						huh.NewOption("Bitbucket tag", "bitbucket-tag"),
+						huh.NewOption("Azure Repos tag", "azure-git-tag"),
+						huh.NewOption("Azure Artifacts", "azure-artifact"),
+					).Value(&values.SourceProvider),
+				),
+			).Run(); err != nil {
+				return err
+			}
+			if values.SourceProvider != "none" {
+				if err := runSourceForm(&values); err != nil {
+					return err
+				}
+			}
+			if err := setupwizard.Write(manifestPath, setupPath, values); err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Created %s and %s\n", manifestPath, setupPath)
+			return nil
+		},
+	}
+	command.Flags().StringVar(&manifestPath, "manifest", "deploy-agent.toml", "application manifest file to create")
+	command.Flags().StringVar(&setupPath, "setup", "setup.toml", "local setup file to create")
+	return command
+}
+
+func runSourceForm(values *setupwizard.Values) error {
+	fields := []huh.Field{
+		huh.NewInput().Title("Artifact URL").Description("Required for HTTP downloads").Value(&values.SourceURL),
+		huh.NewInput().Title("Repository").Description("owner/repository or provider-specific repository").Value(&values.Repository),
+		huh.NewInput().Title("Release or tag").Value(&values.Release),
+		huh.NewInput().Title("Asset").Value(&values.Asset),
+		huh.NewInput().Title("Trusted SHA-256 digest").Value(&values.SHA256),
+		huh.NewInput().Title("Provider endpoint").Description("Optional origin for GitLab, Gitea, Bitbucket or Azure").Value(&values.Endpoint),
+		huh.NewInput().Title("Token secret name").Description("Optional existing secret name, without the secret: prefix").Value(&values.TokenRef),
+	}
+	return huh.NewForm(huh.NewGroup(fields...)).Run()
+}
+
+func requiredField(name string) func(string) error {
+	return func(value string) error {
+		if strings.TrimSpace(value) == "" {
+			return fmt.Errorf("%s is required", name)
+		}
+		return nil
+	}
 }
 
 func reconcileOnce(cmd *cobra.Command, setupPath, artifact string) (string, error) {
