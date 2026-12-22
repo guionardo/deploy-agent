@@ -39,7 +39,8 @@ deploy-agent tui --setup setup.toml
 The status view is read-only and reports the configured source, staged
 releases, and active release without starting or changing the application. The
 same menu can list, set, and remove environment values and secret names; secret
-values are entered masked and are never listed.
+values are entered masked and are never listed. It can also reconcile the
+configured pinned source without activating the application.
 
 ## Stage a local artifact
 
