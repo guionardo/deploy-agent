@@ -1,0 +1,155 @@
+# Cross-platform qualification runbook
+
+This runbook turns the system-level scenarios in `qualification.md` into
+repeatable manual checks. It is a procedure, not evidence of execution. Each
+run must record the exact platform, OS version, deploy-agent version, commit,
+setup manifest, release identifiers, commands, timestamps, evidence paths, and
+outcome.
+
+## Safety and isolation
+
+Run every scenario against a disposable temporary root and a test application.
+Never point the runbook at a production setup, production service account,
+production port, or production data directory. Before a destructive step,
+record the active release and recovery references. After the scenario, remove
+only the temporary root and any service registration created by the run.
+
+Use one evidence directory per scenario:
+
+```text
+qualification-evidence/<date>/<platform>/<scenario-id>/
+  metadata.txt
+  commands.txt
+  lifecycle-events.jsonl
+  service-logs.txt
+  process-list.txt
+  outcome.md
+```
+
+`metadata.txt` must include the OS version, architecture, deploy-agent version,
+commit, runtime provider, setup name, and test release IDs. `outcome.md` must
+state pass/fail, observed behavior, deviations, and links to the captured
+artifacts. Secrets and tokens must never be copied into evidence.
+
+## Platform matrix
+
+Run each applicable scenario on all three first-class platforms and record the
+actual host version:
+
+| Platform | Native service manager | Service log source | Process evidence |
+|---|---|---|---|
+| Linux | systemd | journal for the setup service | `ps` and process-group inspection |
+| Windows | Service Control Manager | Event Viewer/service log configured for the run | Task Manager or `Get-Process` |
+| macOS | launchd | unified log or launchd job log configured for the run | `ps` and process-tree inspection |
+
+The run is incomplete if a platform cannot be tested. Record `blocked` with the
+reason and the missing host evidence instead of treating a local unit test as a
+platform result.
+
+## Scenarios
+
+### QF-01 — interrupted staging and preparation
+
+Maps to QS-007 and QS-009.
+
+1. Create a disposable setup with a known active release and a second test
+   artifact. Start staging or preparation and terminate the agent during the
+   file-copy or preparation phase.
+2. Restart the agent and run the normal reconciliation command.
+3. Verify that the incomplete tree is not active, the previous active release
+   remains runnable, and a subsequent clean attempt can recover.
+
+Evidence: staging directory listing, lifecycle events, active-release marker,
+process output, and the recovery result.
+
+### QF-02 — agent crash and host reboot
+
+Maps to QS-008 and QS-011.
+
+1. Install the disposable setup with `deploy-agent service install` and record
+   the selected identity and service name.
+2. Start the service, verify readiness, then terminate the agent process
+   without using the service manager.
+3. Confirm service-manager recovery. Reboot the host, wait for the service to
+   return, and verify the same healthy release and proxy endpoint.
+
+Evidence: service installation output, service status before/after crash and
+reboot, service logs, lifecycle events, readiness response, and process list.
+
+### QF-03 — crashed child and orphan prevention
+
+Maps to QS-010 and QS-011.
+
+1. Use a test application that spawns a child process and exposes a readiness
+   endpoint.
+2. Kill the child and then the parent at separate points in the run.
+3. Verify that the configured restart budget is honored, the proxy reports
+   maintenance while the application is not ready, and no process from the
+   retired release remains after stop or rollback.
+
+Evidence: process-tree snapshots before/after each kill, restart events,
+restart count, proxy responses, and final process list.
+
+### QF-04 — readiness, draining, and rollback
+
+Maps to QS-009 and QS-016.
+
+1. Run release A with a request that remains open and release B with a distinct
+   response marker.
+2. Reconcile B and observe readiness, proxy switching, and draining of A.
+3. Make B fail a readiness or activation gate and repeat the update.
+4. Verify that A remains active after the failed attempt and that no request is
+   routed to an unready release.
+
+Evidence: request timestamps and markers, readiness probes, lifecycle events,
+active-release state, and retained release listing.
+
+### QF-05 — dependency failure and recovery
+
+Maps to QS-020.
+
+1. Configure required and advisory checks for a disposable database, broker or
+   TCP endpoint, and filesystem path.
+2. Run with all checks healthy, then separately stop or deny each dependency.
+3. Verify the required/advisory decision, sanitized outage and recovery events,
+   no restart loop caused by a dependency-only outage, and successful recovery
+   after the dependency is restored.
+
+Evidence: check configuration, dependency state transitions, redacted event
+records, restart count, proxy behavior, and recovery result.
+
+### QF-06 — retained releases and recovery references
+
+Maps to QS-009.
+
+1. Prepare more releases than `update.retain-releases` and mark one release as
+   active, one as candidate, and one as referenced by recovery metadata.
+2. Run the normal cleanup path.
+3. Verify that the active, candidate, and recovery-referenced releases remain,
+   while only eligible old releases are removed.
+
+Evidence: release directory listing before/after, retention configuration,
+recovery record, and cleanup events.
+
+### QF-07 — service identity and installation failure
+
+Maps to QS-011.
+
+1. Install once as a system service and once as a per-user service where the
+   platform supports it; record the effective identity.
+2. Attempt to install or start with an invalid working directory, unavailable
+   service account, or insufficient permission in the disposable setup.
+3. Verify that the failure is visible in the service manager, the application
+   release and recovery records are unchanged, and a later corrected install
+   can start normally.
+
+Evidence: identity output, service definition, manager logs, setup state before
+and after, and corrected retry result.
+
+## Completion checklist
+
+- [ ] Every scenario has a metadata file and outcome.
+- [ ] Linux, Windows, and macOS results are recorded separately.
+- [ ] No production path, credential, or secret value appears in evidence.
+- [ ] Active and recovery-referenced releases were verified before cleanup.
+- [ ] Failed scenarios include the first failing artifact and a follow-up issue.

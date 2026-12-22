@@ -2,6 +2,12 @@
 
 These are future scenarios, not completed tests. A result must identify platform, version, inputs, evidence, and outcome.
 
+The execution procedure for the system-level scenarios is maintained in the
+[cross-platform qualification runbook](qualification-runbook.md). The runbook
+is intentionally separate from automated tests because crash, reboot, service
+identity, and host-manager behavior require disposable hosts and operator
+evidence.
+
 | ID | Scenario | Level | Requirements |
 |---|---|---|---|
 | QS-001 | Install, start, upgrade, and recover on Linux, Windows, and macOS. | System/manual | REQ-003, REQ-009 |
