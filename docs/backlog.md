@@ -35,9 +35,9 @@ the bytes to acquire. See [ADR-0020](adr/0020-azure-devops-source-modes.md).
 
 ## Observability Collector managed by Deploy Agent
 
-Status: External endpoint implemented; managed Collector proposed
+Status: External endpoint implemented; managed Collector design accepted
 
-Related: [REQ-014](requirements.md), [ADR-0014](adr/0014-observability-and-opentelemetry.md), [OpenTelemetry Collector](https://github.com/open-telemetry/opentelemetry-collector)
+Related: [REQ-014](requirements.md), [ADR-0014](adr/0014-observability-and-opentelemetry.md), [ADR-0023](adr/0023-managed-opentelemetry-collector-deployment.md), [OpenTelemetry Collector](https://github.com/open-telemetry/opentelemetry-collector)
 
 ### Context
 
@@ -70,23 +70,28 @@ Applications would remain responsible for their own instrumentation and signal s
 The external endpoint model is implemented for sanitized lifecycle logs through
 the optional setup-local `[observability].endpoint` setting. A managed Collector
 should be added only when its operational benefits justify the additional
-process and configuration surface.
+process and configuration surface. The accepted recommendation is documented
+in [ADR-0023](adr/0023-managed-opentelemetry-collector-deployment.md): use an
+external Collector by default and make setup-dedicated native Collector
+management the first managed mode. Host-shared management remains deferred.
 
 The optional `observability.inject-endpoint` setting can pass the configured
 endpoint to the application as `OTEL_EXPORTER_OTLP_ENDPOINT`; explicit manifest
 or CLI values take precedence. Collector lifecycle management remains separate.
 
-### Open decisions
+### Implementation decisions still open
 
-- Whether the managed mode is host-shared or setup-dedicated.
-- Whether to distribute a native Collector binary, use a bundled runtime, or require an external installation.
-- Which Collector version and distribution policy are supported.
-- Whether the canonical injected variable is `OTEL_EXPORTER_OTLP_ENDPOINT`, with `OTEL_COLLECTOR_URL` as a compatibility alias.
+- The minimum supported Collector distribution and component allowlist.
+- The exact setup configuration shape and protected config rendering mechanism.
+- Resource-limit fields and platform-specific enforcement.
+- Readiness probing and local endpoint allocation.
 - How endpoint authentication, TLS, tenant routing, and secret rotation are configured.
 - Whether agent events use OTLP logs, traces, metrics, or a dedicated event schema.
 - Queue and retry bounds when the observability suite is unavailable.
-- Whether collector failure can ever block application activation. The default should be no.
-- How collector health and application health are reported independently.
+- The custom distribution build and reproducibility policy, if needed.
+
+The host-shared model, strict telemetry gating, and a bundled runtime are
+deferred by ADR-0023 rather than being implementation requirements.
 
 ### Qualification
 
