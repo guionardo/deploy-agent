@@ -95,7 +95,11 @@ func rootCommand() *cobra.Command {
 								if err != nil {
 									return err
 								}
-								decision := setup.Update.InstallationDecision(time.Now(), false)
+								approved, err := release.CandidateApproved(local)
+								if err != nil {
+									return err
+								}
+								decision := setup.Update.InstallationDecision(time.Now(), approved)
 								cmd.Printf("discovered status=%s policy=%s %s release=%s digest=%s\n", result.Status, decision, id, result.Candidate.Release, result.Candidate.Digest)
 							}
 							if !watch {

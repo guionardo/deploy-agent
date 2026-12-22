@@ -25,6 +25,15 @@ func TestSetCandidateAuthorizationBindsDecisionToCandidate(t *testing.T) {
 	loaded, err := LoadCandidateAuthorization(setup)
 	require.NoError(t, err)
 	require.Equal(t, authorization, loaded)
+	approved, err := CandidateApproved(setup)
+	require.NoError(t, err)
+	require.True(t, approved)
+
+	_, err = SetCandidateAuthorization(setup, "reject")
+	require.NoError(t, err)
+	approved, err = CandidateApproved(setup)
+	require.NoError(t, err)
+	require.False(t, approved)
 }
 
 func TestSetCandidateAuthorizationRequiresPromptPolicyAndCandidate(t *testing.T) {
