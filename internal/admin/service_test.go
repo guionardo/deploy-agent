@@ -1,0 +1,50 @@
+package admin
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/guionardo/deploy-agent/internal/release"
+	"github.com/stretchr/testify/require"
+)
+
+func now() time.Time { return time.Date(2026, time.December, 22, 12, 0, 0, 0, time.UTC) }
+
+func TestHandlerAuthenticatesAndHidesSecretValues(t *testing.T) {
+	dir := t.TempDir()
+	setup := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(setup, []byte("schema-version=1\n[setup]\nname='demo'\n[update]\npolicy='prompt'\n"), 0600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "unused"), nil, 0600))
+	service := New(setup)
+	server := httptest.NewServer(service.Handler("token"))
+	defer server.Close()
+
+	request, err := http.NewRequest(http.MethodGet, server.URL+"/v1/status", nil)
+	require.NoError(t, err)
+	response, err := http.DefaultClient.Do(request)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusUnauthorized, response.StatusCode)
+	require.NoError(t, response.Body.Close())
+
+	request, err = http.NewRequest(http.MethodGet, server.URL+"/v1/secrets", nil)
+	require.NoError(t, err)
+	request.Header.Set("Authorization", "Bearer token")
+	response, err = http.DefaultClient.Do(request)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	require.NoError(t, response.Body.Close())
+
+	candidate := release.Candidate{Version: 1, Provider: "github-release", Release: "v1", ObservedAt: now()}
+	require.NoError(t, release.SaveCandidate(setup, candidate))
+	request, err = http.NewRequest(http.MethodPost, server.URL+"/v1/candidate/approve", nil)
+	require.NoError(t, err)
+	request.Header.Set("Authorization", "Bearer token")
+	response, err = http.DefaultClient.Do(request)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	require.NoError(t, response.Body.Close())
+}

@@ -1,0 +1,115 @@
+package admin
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"strings"
+	"sync"
+
+	"github.com/guionardo/deploy-agent/internal/release"
+	"github.com/guionardo/deploy-agent/internal/setupstore"
+)
+
+// Service is the setup-scoped administrative boundary. Mutations are
+// serialized for all clients using this service instance.
+type Service struct {
+	setupPath string
+	mu        sync.Mutex
+}
+
+func New(setupPath string) *Service { return &Service{setupPath: setupPath} }
+
+type Status struct {
+	Candidate     string `json:"candidate,omitempty"`
+	Release       string `json:"release,omitempty"`
+	Authorization string `json:"authorization"`
+}
+
+func (s *Service) Status() (Status, error) {
+	candidate, err := release.LoadCandidate(s.setupPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return Status{Authorization: "none"}, nil
+	}
+	if err != nil {
+		return Status{}, err
+	}
+	id, err := candidate.ID()
+	if err != nil {
+		return Status{}, err
+	}
+	action := "none"
+	if authorization, authErr := release.LoadCandidateAuthorization(s.setupPath); authErr == nil && authorization.Candidate == id {
+		action = authorization.Action
+	} else if authErr != nil && !errors.Is(authErr, os.ErrNotExist) {
+		return Status{}, authErr
+	}
+	return Status{Candidate: id, Release: candidate.Release, Authorization: action}, nil
+}
+
+func (s *Service) Authorize(action string) (release.CandidateAuthorization, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return release.SetCandidateAuthorization(s.setupPath, action)
+}
+
+func (s *Service) EnvList() (map[string]string, error) { return setupstore.EnvList(s.setupPath) }
+func (s *Service) SecretList() ([]string, error)       { return setupstore.SecretList(s.setupPath) }
+func (s *Service) EnvSet(name, value string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return setupstore.EnvSet(s.setupPath, name, value)
+}
+func (s *Service) EnvUnset(name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return setupstore.EnvUnset(s.setupPath, name)
+}
+func (s *Service) SecretSet(name, value string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return setupstore.SecretSet(s.setupPath, name, value)
+}
+func (s *Service) SecretUnset(name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return setupstore.SecretUnset(s.setupPath, name)
+}
+
+// Handler exposes the authenticated local administration API.
+func (s *Service) Handler(token string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+token {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if r.Method == http.MethodGet && r.URL.Path == "/v1/status" {
+			value, err := s.Status()
+			writeJSON(w, value, err)
+			return
+		}
+		if r.Method == http.MethodGet && r.URL.Path == "/v1/secrets" {
+			value, err := s.SecretList()
+			writeJSON(w, value, err)
+			return
+		}
+		if r.Method == http.MethodPost && (r.URL.Path == "/v1/candidate/approve" || r.URL.Path == "/v1/candidate/reject") {
+			action := strings.TrimPrefix(r.URL.Path, "/v1/candidate/")
+			value, err := s.Authorize(action)
+			writeJSON(w, value, err)
+			return
+		}
+		http.NotFound(w, r)
+	})
+}
+
+func writeJSON(w http.ResponseWriter, value any, err error) {
+	if err != nil {
+		http.Error(w, fmt.Sprint(err), http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(value)
+}

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/huh"
+	adminservice "github.com/guionardo/deploy-agent/internal/admin"
 	"github.com/guionardo/deploy-agent/internal/config"
 	"github.com/guionardo/deploy-agent/internal/lifecycle"
 	"github.com/guionardo/deploy-agent/internal/proxy"
@@ -55,6 +56,7 @@ func rootCommand() *cobra.Command {
 	root.AddCommand(tuiCommand())
 	root.AddCommand(environmentCommand(), secretCommand())
 	root.AddCommand(updateCommand())
+	root.AddCommand(adminCommand())
 	root.AddCommand(proxyCommand())
 	root.AddCommand(serveCommand(), prepareCommand(), releaseCommand(), fetchCommand())
 	for _, name := range []string{"status", "reconcile"} {
@@ -866,6 +868,42 @@ func updateCommand() *cobra.Command {
 	}
 	update.PersistentFlags().StringVar(&setupPath, "setup", "setup.toml", "local setup file")
 	return update
+}
+
+func adminCommand() *cobra.Command {
+	var setupPath, listen, tokenFile string
+	admin := &cobra.Command{Use: "admin", Short: "Run the authenticated local administration service"}
+	serve := &cobra.Command{
+		Use:  "serve",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if strings.TrimSpace(tokenFile) == "" {
+				return errors.New("admin serve: --token-file is required")
+			}
+			data, err := os.ReadFile(tokenFile)
+			if err != nil {
+				return errors.New("admin serve: read token file")
+			}
+			token := strings.TrimSpace(string(data))
+			if token == "" {
+				return errors.New("admin serve: token file is empty")
+			}
+			server := &http.Server{Addr: listen, Handler: adminservice.New(setupPath).Handler(token)}
+			go func() {
+				<-cmd.Context().Done()
+				_ = server.Shutdown(context.Background())
+			}()
+			if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				return fmt.Errorf("admin serve: %w", err)
+			}
+			return nil
+		},
+	}
+	serve.Flags().StringVar(&setupPath, "setup", "setup.toml", "local setup file")
+	serve.Flags().StringVar(&listen, "listen", "127.0.0.1:8765", "loopback listen address")
+	serve.Flags().StringVar(&tokenFile, "token-file", "", "file containing the bearer token")
+	admin.AddCommand(serve)
+	return admin
 }
 
 func secretInput(cmd *cobra.Command, prompt bool) (string, error) {
