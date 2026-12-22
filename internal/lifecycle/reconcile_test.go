@@ -64,7 +64,9 @@ func TestRecordDiscoveryWritesSanitizedEvent(t *testing.T) {
 	require.NoError(t, os.WriteFile(setupPath, []byte("schema-version=1\n[setup]\nname='demo'\n"), 0600))
 
 	require.NoError(t, RecordDiscovery(context.Background(), setupPath, "changed", "candidate-id", "success"))
-	events, err := os.ReadFile(filepath.Join(dir, ".deploy-agent", "demo", "events.jsonl"))
+	manager, err := New(setupPath)
+	require.NoError(t, err)
+	events, err := os.ReadFile(manager.eventPath)
 	require.NoError(t, err)
 	require.Contains(t, string(events), `"type":"release_discovery_changed"`)
 	require.Contains(t, string(events), `"revision":"candidate-id"`)
