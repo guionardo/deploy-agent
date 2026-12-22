@@ -29,6 +29,19 @@ type Values struct {
 	TokenRef        string
 }
 
+// Summary returns a review-safe description of the files the wizard will create.
+func Summary(values Values) string {
+	environmentCount := 0
+	if strings.TrimSpace(values.Environment) != "" {
+		environmentCount = len(strings.Split(strings.TrimSpace(values.Environment), "\n"))
+	}
+	token := "none"
+	if values.TokenRef != "" {
+		token = values.TokenRef
+	}
+	return fmt.Sprintf("Application: %s\nRuntime: %s\nExecutable: %s\nRelease source: %s\nEnvironment references: %d\nSource token reference: %s", values.ApplicationName, values.RuntimeProvider, values.Command, values.SourceProvider, environmentCount, token)
+}
+
 // Write validates and atomically publishes the files created by the wizard.
 func Write(manifestPath, setupPath string, values Values) error {
 	if manifestPath == setupPath {

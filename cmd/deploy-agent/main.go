@@ -166,6 +166,17 @@ func setupCommand() *cobra.Command {
 					return err
 				}
 			}
+			createFiles := false
+			if err := huh.NewForm(huh.NewGroup(
+				huh.NewNote().Title("Review setup").Description(setupwizard.Summary(values)),
+				huh.NewConfirm().Title("Create these files?").Affirmative("Create files").Negative("Cancel").Value(&createFiles),
+			)).RunWithContext(cmd.Context()); err != nil {
+				return err
+			}
+			if !createFiles {
+				cmd.Println("Setup canceled; no files were created.")
+				return nil
+			}
 			if err := setupwizard.Write(manifestPath, setupPath, values); err != nil {
 				return err
 			}
