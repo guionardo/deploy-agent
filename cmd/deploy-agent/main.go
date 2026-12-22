@@ -52,6 +52,7 @@ func rootCommand() *cobra.Command {
 	validate.Flags().StringVar(&setup, "setup", "setup.toml", "local setup file")
 	root.AddCommand(validate)
 	root.AddCommand(setupCommand())
+	root.AddCommand(tuiCommand())
 	root.AddCommand(environmentCommand(), secretCommand())
 	root.AddCommand(proxyCommand())
 	root.AddCommand(serveCommand(), prepareCommand(), releaseCommand(), fetchCommand())
@@ -196,6 +197,67 @@ func requiredField(name string) func(string) error {
 		}
 		return nil
 	}
+}
+
+func tuiCommand() *cobra.Command {
+	var setupPath string
+	command := &cobra.Command{
+		Use:   "tui",
+		Short: "Open the interactive setup status dashboard",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
+				return errors.New("tui: interactive dashboard requires a terminal")
+			}
+			for {
+				summary, err := setupStatus(setupPath)
+				if err != nil {
+					return err
+				}
+				action := "exit"
+				if err := huh.NewForm(huh.NewGroup(
+					huh.NewNote().Title("Deploy Agent status").Description(summary),
+					huh.NewSelect[string]().Title("Action").Options(
+						huh.NewOption("Refresh status", "refresh"),
+						huh.NewOption("Exit", "exit"),
+					).Value(&action),
+				)).RunWithContext(cmd.Context()); err != nil {
+					return err
+				}
+				if action == "exit" {
+					return nil
+				}
+			}
+		},
+	}
+	command.Flags().StringVar(&setupPath, "setup", "setup.toml", "local setup file")
+	return command
+}
+
+func setupStatus(setupPath string) (string, error) {
+	setup, err := config.LoadSetupConfig(setupPath)
+	if err != nil {
+		return "", err
+	}
+	releaseStatus := "no release pin configured"
+	if setup.SourceSHA256 != "" {
+		releaseStatus, err = release.Check(setupPath, "")
+		if err != nil {
+			return "", err
+		}
+	}
+	prepared, err := release.List(setupPath)
+	if err != nil {
+		return "", err
+	}
+	active := "none"
+	for _, item := range prepared {
+		if item.Active {
+			active = item.Digest
+			break
+		}
+	}
+	return fmt.Sprintf("Setup: %s\nSource: %s\nRelease: %s\nPrepared releases: %d\nActive release: %s", setup.Name, setup.SourceProvider, releaseStatus, len(prepared), active), nil
 }
 
 func reconcileOnce(cmd *cobra.Command, setupPath, artifact string) (string, error) {

@@ -118,6 +118,16 @@ func TestValidate(t *testing.T) {
 	}
 }
 
+func TestSetupStatusWithoutReleasePin(t *testing.T) {
+	dir := t.TempDir()
+	setupPath := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(setupPath, []byte("schema-version=1\n[setup]\nname='demo'\n"), 0600))
+
+	status, err := setupStatus(setupPath)
+	require.NoError(t, err)
+	require.Equal(t, "Setup: demo\nSource: \nRelease: no release pin configured\nPrepared releases: 0\nActive release: none", status)
+}
+
 func TestSetupValuesAndSecrets(t *testing.T) {
 	t.Chdir(t.TempDir())
 	setup := "schema-version=1\n[setup]\nname='demo'\n"
