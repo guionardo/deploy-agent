@@ -35,3 +35,4 @@ Implementation must read relevant ADRs first. This foundation establishes one AD
 | [0020](0020-azure-devops-source-modes.md) | Azure DevOps source modes | Proposed |
 | [0021](0021-polling-and-digest-trust.md) | Polling and digest trust | Proposed |
 | [0022](0022-update-authorization-and-maintenance-windows.md) | Update authorization and maintenance windows | Accepted |
+| [0023](0023-managed-opentelemetry-collector-deployment.md) | Managed OpenTelemetry Collector deployment | Accepted |
