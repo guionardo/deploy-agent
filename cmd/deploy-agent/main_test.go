@@ -69,10 +69,17 @@ func TestReconcileDiscoverPersistsReleaseCandidate(t *testing.T) {
 	cmd.SetOut(&output)
 	cmd.SetArgs([]string{"reconcile", "--discover"})
 	require.NoError(t, cmd.Execute())
-	require.Contains(t, output.String(), "discovered ")
+	require.Contains(t, output.String(), "discovered status=new ")
 	candidate, err := release.LoadCandidate("setup.toml")
 	require.NoError(t, err)
 	require.Equal(t, "v1.2.3", candidate.Release)
+
+	output.Reset()
+	cmd = rootCommand()
+	cmd.SetOut(&output)
+	cmd.SetArgs([]string{"reconcile", "--discover"})
+	require.NoError(t, cmd.Execute())
+	require.Contains(t, output.String(), "discovered status=unchanged ")
 }
 
 func TestReconcileWatchStopsOnContextCancellation(t *testing.T) {
