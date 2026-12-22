@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -90,7 +91,11 @@ func TestMutationsRecordSanitizedEvents(t *testing.T) {
 	require.NoError(t, service.EnvSet("MODE", "test-value"))
 	require.NoError(t, service.SecretSet("API_TOKEN", "sensitive-value"))
 
-	events, err := os.ReadFile(filepath.Join(dir, ".deploy-agent", "demo", "events.jsonl"))
+	eventsDir := filepath.Join(dir, ".deploy-agent", "demo")
+	if runtime.GOOS == "windows" {
+		eventsDir = filepath.Join(dir, ".deploy-agent-demo-lifecycle")
+	}
+	events, err := os.ReadFile(filepath.Join(eventsDir, "events.jsonl"))
 	require.NoError(t, err)
 	require.Contains(t, string(events), `"type":"environment_set"`)
 	require.Contains(t, string(events), `"type":"secret_set"`)
