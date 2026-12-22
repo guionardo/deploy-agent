@@ -81,3 +81,20 @@ func TestStatusReportsScheduledApproval(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "scheduled", status.Decision)
 }
+
+func TestMutationsRecordSanitizedEvents(t *testing.T) {
+	dir := t.TempDir()
+	setup := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(setup, []byte("schema-version=1\n[setup]\nname='demo'\n"), 0600))
+	service := New(setup)
+	require.NoError(t, service.EnvSet("MODE", "test-value"))
+	require.NoError(t, service.SecretSet("API_TOKEN", "sensitive-value"))
+
+	events, err := os.ReadFile(filepath.Join(dir, ".deploy-agent", "demo", "events.jsonl"))
+	require.NoError(t, err)
+	require.Contains(t, string(events), `"type":"environment_set"`)
+	require.Contains(t, string(events), `"type":"secret_set"`)
+	require.Contains(t, string(events), `"revision":"API_TOKEN"`)
+	require.NotContains(t, string(events), "test-value")
+	require.NotContains(t, string(events), "sensitive-value")
+}

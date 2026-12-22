@@ -321,9 +321,6 @@ func tuiCommand() *cobra.Command {
 					if err != nil {
 						return err
 					}
-					if err := lifecycle.RecordAdministrative(cmd.Context(), setupPath, "release_candidate_"+actionName, authorization.Candidate, "success"); err != nil {
-						return err
-					}
 					fmt.Fprintf(cmd.OutOrStdout(), "Candidate %s: %s\n", actionName, authorization.Candidate)
 				case "env-list":
 					if err := displayEnvironment(cmd, admin); err != nil {

@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/guionardo/deploy-agent/internal/config"
+	"github.com/guionardo/deploy-agent/internal/lifecycle"
 	"github.com/guionardo/deploy-agent/internal/release"
 	"github.com/guionardo/deploy-agent/internal/setupstore"
 )
@@ -68,7 +70,14 @@ func (s *Service) statusAt(at time.Time) (Status, error) {
 func (s *Service) Authorize(action string) (release.CandidateAuthorization, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return release.SetCandidateAuthorization(s.setupPath, action)
+	authorization, err := release.SetCandidateAuthorization(s.setupPath, action)
+	if err != nil {
+		return release.CandidateAuthorization{}, err
+	}
+	if err := lifecycle.RecordAdministrative(context.Background(), s.setupPath, "release_candidate_"+action, authorization.Candidate, "success"); err != nil {
+		return authorization, err
+	}
+	return authorization, nil
 }
 
 func (s *Service) EnvList() (map[string]string, error) { return setupstore.EnvList(s.setupPath) }
@@ -76,22 +85,35 @@ func (s *Service) SecretList() ([]string, error)       { return setupstore.Secre
 func (s *Service) EnvSet(name, value string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return setupstore.EnvSet(s.setupPath, name, value)
+	return s.mutate("environment_set", name, func() error { return setupstore.EnvSet(s.setupPath, name, value) })
 }
 func (s *Service) EnvUnset(name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return setupstore.EnvUnset(s.setupPath, name)
+	return s.mutate("environment_unset", name, func() error { return setupstore.EnvUnset(s.setupPath, name) })
 }
 func (s *Service) SecretSet(name, value string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return setupstore.SecretSet(s.setupPath, name, value)
+	return s.mutate("secret_set", name, func() error { return setupstore.SecretSet(s.setupPath, name, value) })
 }
 func (s *Service) SecretUnset(name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return setupstore.SecretUnset(s.setupPath, name)
+	return s.mutate("secret_unset", name, func() error { return setupstore.SecretUnset(s.setupPath, name) })
+}
+
+func (s *Service) mutate(kind, revision string, operation func() error) error {
+	err := operation()
+	outcome := "success"
+	if err != nil {
+		outcome = "failure"
+	}
+	eventErr := lifecycle.RecordAdministrative(context.Background(), s.setupPath, kind, revision, outcome)
+	if err != nil {
+		return err
+	}
+	return eventErr
 }
 
 // Handler exposes the authenticated local administration API.
