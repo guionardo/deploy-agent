@@ -14,6 +14,20 @@ go run ./cmd/deploy-agent validate --manifest examples/deploy-agent.toml --setup
 
 By default, `validate` reads `deploy-agent.toml` and `setup.toml` from the working directory. Invalid input returns a nonzero exit status. See the [supported fields](docs/configuration.md#validation-scope).
 
+## Create a setup interactively
+
+On a local terminal, the setup wizard creates both configuration files and
+validates them before publishing:
+
+```sh
+deploy-agent setup
+```
+
+Use `--manifest` and `--setup` to choose different output paths. The wizard
+does not install or activate an application, does not overwrite existing
+files, and asks only for secret references; secret values remain managed by
+the setup secret commands.
+
 ## Stage a local artifact
 
 In a dedicated setup directory, add a trusted [SHA-256 pin](docs/configuration.md#local-artifact) to `setup.toml`. With the CLI built and on your PATH, run the following commands.
