@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -31,6 +32,22 @@ func TestHandlerAuthenticatesAndHidesSecretValues(t *testing.T) {
 	require.NoError(t, response.Body.Close())
 
 	request, err = http.NewRequest(http.MethodGet, server.URL+"/v1/secrets", nil)
+	require.NoError(t, err)
+	request.Header.Set("Authorization", "Bearer token")
+	response, err = http.DefaultClient.Do(request)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	require.NoError(t, response.Body.Close())
+
+	request, err = http.NewRequest(http.MethodPut, server.URL+"/v1/env/MODE", strings.NewReader(`{"value":"test"}`))
+	require.NoError(t, err)
+	request.Header.Set("Authorization", "Bearer token")
+	response, err = http.DefaultClient.Do(request)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNoContent, response.StatusCode)
+	require.NoError(t, response.Body.Close())
+
+	request, err = http.NewRequest(http.MethodGet, server.URL+"/v1/env", nil)
 	require.NoError(t, err)
 	request.Header.Set("Authorization", "Bearer token")
 	response, err = http.DefaultClient.Do(request)

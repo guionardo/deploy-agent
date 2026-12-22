@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path"
 	"strings"
 	"sync"
 
@@ -95,6 +96,47 @@ func (s *Service) Handler(token string) http.Handler {
 			writeJSON(w, value, err)
 			return
 		}
+		if r.Method == http.MethodGet && r.URL.Path == "/v1/env" {
+			value, err := s.EnvList()
+			writeJSON(w, value, err)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/v1/env/") {
+			name := path.Base(r.URL.Path)
+			switch r.Method {
+			case http.MethodPut:
+				var request struct {
+					Value string `json:"value"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+					http.Error(w, "invalid request", http.StatusBadRequest)
+					return
+				}
+				writeError(w, s.EnvSet(name, request.Value))
+				return
+			case http.MethodDelete:
+				writeError(w, s.EnvUnset(name))
+				return
+			}
+		}
+		if strings.HasPrefix(r.URL.Path, "/v1/secrets/") {
+			name := path.Base(r.URL.Path)
+			switch r.Method {
+			case http.MethodPut:
+				var request struct {
+					Value string `json:"value"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+					http.Error(w, "invalid request", http.StatusBadRequest)
+					return
+				}
+				writeError(w, s.SecretSet(name, request.Value))
+				return
+			case http.MethodDelete:
+				writeError(w, s.SecretUnset(name))
+				return
+			}
+		}
 		if r.Method == http.MethodPost && (r.URL.Path == "/v1/candidate/approve" || r.URL.Path == "/v1/candidate/reject") {
 			action := strings.TrimPrefix(r.URL.Path, "/v1/candidate/")
 			value, err := s.Authorize(action)
@@ -112,4 +154,12 @@ func writeJSON(w http.ResponseWriter, value any, err error) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(value)
+}
+
+func writeError(w http.ResponseWriter, err error) {
+	if err != nil {
+		http.Error(w, fmt.Sprint(err), http.StatusBadRequest)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

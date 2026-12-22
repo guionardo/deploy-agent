@@ -272,6 +272,7 @@ func tuiCommand() *cobra.Command {
 			if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
 				return errors.New("tui: interactive dashboard requires a terminal")
 			}
+			admin := adminservice.New(setupPath)
 			for {
 				summary, err := setupStatus(setupPath)
 				if err != nil {
@@ -305,28 +306,18 @@ func tuiCommand() *cobra.Command {
 					}
 					fmt.Fprintf(cmd.OutOrStdout(), "Reconciled: %s\n", state)
 				case "update-status":
-					candidate, err := release.LoadCandidate(setupPath)
-					if errors.Is(err, os.ErrNotExist) {
-						fmt.Fprintln(cmd.OutOrStdout(), "Candidate: none")
-						continue
-					}
+					status, err := admin.Status()
 					if err != nil {
+						if errors.Is(err, os.ErrNotExist) {
+							fmt.Fprintln(cmd.OutOrStdout(), "Candidate: none")
+							continue
+						}
 						return err
 					}
-					id, err := candidate.ID()
-					if err != nil {
-						return err
-					}
-					actionName := "none"
-					if authorization, authErr := release.LoadCandidateAuthorization(setupPath); authErr == nil && authorization.Candidate == id {
-						actionName = authorization.Action
-					} else if authErr != nil && !errors.Is(authErr, os.ErrNotExist) {
-						return authErr
-					}
-					fmt.Fprintf(cmd.OutOrStdout(), "Candidate: %s release=%s authorization=%s\n", id, candidate.Release, actionName)
+					fmt.Fprintf(cmd.OutOrStdout(), "Candidate: %s release=%s authorization=%s\n", status.Candidate, status.Release, status.Authorization)
 				case "update-approve", "update-reject":
 					actionName := strings.TrimPrefix(action, "update-")
-					authorization, err := release.SetCandidateAuthorization(setupPath, actionName)
+					authorization, err := admin.Authorize(actionName)
 					if err != nil {
 						return err
 					}
