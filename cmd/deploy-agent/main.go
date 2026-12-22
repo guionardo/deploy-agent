@@ -219,12 +219,43 @@ func tuiCommand() *cobra.Command {
 					huh.NewNote().Title("Deploy Agent status").Description(summary),
 					huh.NewSelect[string]().Title("Action").Options(
 						huh.NewOption("Refresh status", "refresh"),
+						huh.NewOption("List environment values", "env-list"),
+						huh.NewOption("Set environment value", "env-set"),
+						huh.NewOption("Remove environment value", "env-unset"),
+						huh.NewOption("List secret names", "secret-list"),
+						huh.NewOption("Set secret", "secret-set"),
+						huh.NewOption("Remove secret", "secret-unset"),
 						huh.NewOption("Exit", "exit"),
 					).Value(&action),
 				)).RunWithContext(cmd.Context()); err != nil {
 					return err
 				}
-				if action == "exit" {
+				switch action {
+				case "env-list":
+					if err := displayEnvironment(cmd, setupPath); err != nil {
+						return err
+					}
+				case "env-set":
+					if err := editEnvironment(cmd.Context(), setupPath, false); err != nil {
+						return err
+					}
+				case "env-unset":
+					if err := editEnvironment(cmd.Context(), setupPath, true); err != nil {
+						return err
+					}
+				case "secret-list":
+					if err := displaySecrets(cmd, setupPath); err != nil {
+						return err
+					}
+				case "secret-set":
+					if err := editSecret(cmd.Context(), setupPath, false); err != nil {
+						return err
+					}
+				case "secret-unset":
+					if err := editSecret(cmd.Context(), setupPath, true); err != nil {
+						return err
+					}
+				case "exit":
 					return nil
 				}
 			}
@@ -232,6 +263,63 @@ func tuiCommand() *cobra.Command {
 	}
 	command.Flags().StringVar(&setupPath, "setup", "setup.toml", "local setup file")
 	return command
+}
+
+func displayEnvironment(cmd *cobra.Command, setupPath string) error {
+	values, err := setupstore.EnvList(setupPath)
+	if err != nil {
+		return err
+	}
+	names := make([]string, 0, len(values))
+	for name := range values {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		fmt.Fprintf(cmd.OutOrStdout(), "%s=%s\n", name, values[name])
+	}
+	return nil
+}
+
+func displaySecrets(cmd *cobra.Command, setupPath string) error {
+	names, err := setupstore.SecretList(setupPath)
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		fmt.Fprintln(cmd.OutOrStdout(), name)
+	}
+	return nil
+}
+
+func editEnvironment(ctx context.Context, setupPath string, unset bool) error {
+	name, value := "", ""
+	fields := []huh.Field{huh.NewInput().Title("Environment name").Value(&name)}
+	if !unset {
+		fields = append(fields, huh.NewInput().Title("Environment value").Value(&value))
+	}
+	if err := huh.NewForm(huh.NewGroup(fields...)).RunWithContext(ctx); err != nil {
+		return err
+	}
+	if unset {
+		return setupstore.EnvUnset(setupPath, name)
+	}
+	return setupstore.EnvSet(setupPath, name, value)
+}
+
+func editSecret(ctx context.Context, setupPath string, unset bool) error {
+	name, value := "", ""
+	fields := []huh.Field{huh.NewInput().Title("Secret name").Value(&name)}
+	if !unset {
+		fields = append(fields, huh.NewInput().Title("Secret value").EchoMode(huh.EchoModePassword).Value(&value))
+	}
+	if err := huh.NewForm(huh.NewGroup(fields...)).RunWithContext(ctx); err != nil {
+		return err
+	}
+	if unset {
+		return setupstore.SecretUnset(setupPath, name)
+	}
+	return setupstore.SecretSet(setupPath, name, value)
 }
 
 func setupStatus(setupPath string) (string, error) {
