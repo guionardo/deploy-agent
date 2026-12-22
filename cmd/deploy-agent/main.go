@@ -255,16 +255,23 @@ func serveCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			portRequested := cmd.Flags().Changed("port")
 			if backendAddress == "" {
-				if port < 1 || port > 65535 {
+				if !portRequested || port < 0 || port > 65535 {
 					return errors.New("serve: provide --backend or a valid --port")
+				}
+				if port == 0 {
+					port, err = selectLoopbackPort()
+					if err != nil {
+						return err
+					}
 				}
 				backendAddress = fmt.Sprintf("http://127.0.0.1:%d", port)
 				if manifest.HealthPath != "" {
 					backendAddress += manifest.HealthPath
 				}
 				baseEnv = append(baseEnv, fmt.Sprintf("PORT=%d", port))
-			} else if port != 0 {
+			} else if portRequested {
 				return errors.New("serve: --backend and --port are mutually exclusive")
 			}
 			backend, err := url.Parse(backendAddress)
@@ -333,6 +340,19 @@ func serveCommand() *cobra.Command {
 	command.Flags().IntVar(&port, "port", 0, "loopback application port; injects PORT into the process")
 	command.Flags().StringArrayVar(&baseEnv, "env", nil, "explicit base environment entry NAME=VALUE (repeatable)")
 	return command
+}
+
+func selectLoopbackPort() (int, error) {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return 0, fmt.Errorf("serve: select loopback port: %w", err)
+	}
+	defer listener.Close()
+	address, ok := listener.Addr().(*net.TCPAddr)
+	if !ok || address.Port < 1 || address.Port > 65535 {
+		return 0, errors.New("serve: selected loopback port is invalid")
+	}
+	return address.Port, nil
 }
 func resolveReleaseManifest(manifestPath, releaseDir, setupPath string, manifestChanged, active bool) (string, error) {
 	if active {

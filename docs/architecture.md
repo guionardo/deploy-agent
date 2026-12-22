@@ -41,7 +41,7 @@ The implemented foundation includes:
   asynchronous OTLP/HTTP publication and opt-in application endpoint injection.
 
 The remaining work is qualification and operational expansion: automatic source
-polling, dynamic port allocation, local administrative IPC and authorization,
+polling, local administrative IPC and authorization,
 OS-native service integration, complete crash/reboot recovery qualification,
 persistent-data recovery workflows, managed Collector lifecycle and optional
 `uv` installation. Configured source
