@@ -149,7 +149,7 @@ The encrypted vault uses `gs-secrets v0.6.0` through its Go library. Secret valu
 
 Setup-scoped values are managed through the CLI rather than by editing vault files directly. For example, `deploy-agent env list`, `deploy-agent env set NAME VALUE`, and `deploy-agent env unset NAME` manage non-secret environment values. Secret commands such as `deploy-agent secret set NAME` and `deploy-agent secret unset NAME` operate on the encrypted vault; secret input should come from a prompt or standard input, and secret contents must never be printed. Listing secret names or revision metadata may be allowed, but listing secret values is not.
 
-For `update.policy = "prompt"`, an observed candidate can be approved or rejected with `deploy-agent update approve` or `deploy-agent update reject`. The decision is stored against the candidate's opaque identity and does not install or activate the release.
+For `update.policy = "prompt"`, an observed candidate can be inspected with `deploy-agent update status`, approved with `deploy-agent update approve`, or rejected with `deploy-agent update reject`. The decision is stored against the candidate's opaque identity and does not install or activate the release.
 
 Configuration and secret revisions are independent of application release revisions. Rotation must not require a new application release. Configuration changes must be reconciled atomically from the observer's perspective, with the old process retained until the new process passes its lifecycle gates.
 

@@ -40,6 +40,21 @@ func TestReconcile(t *testing.T) {
 	}
 }
 
+func TestUpdateStatusShowsCandidateAuthorization(t *testing.T) {
+	t.Chdir(t.TempDir())
+	require.NoError(t, os.WriteFile("setup.toml", []byte("schema-version=1\n[setup]\nname='demo'\n[update]\npolicy='prompt'\n"), 0600))
+	candidate := release.Candidate{Version: 1, Provider: "github-release", Release: "v1.2.3", ObservedAt: time.Now().UTC()}
+	require.NoError(t, release.SaveCandidate("setup.toml", candidate))
+
+	cmd := rootCommand()
+	var output bytes.Buffer
+	cmd.SetOut(&output)
+	cmd.SetArgs([]string{"update", "status"})
+	require.NoError(t, cmd.Execute())
+	require.Contains(t, output.String(), "release=v1.2.3")
+	require.Contains(t, output.String(), "authorization=none")
+}
+
 func TestReconcileUsesConfiguredSourceURL(t *testing.T) {
 	t.Chdir(t.TempDir())
 	const pin = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"

@@ -766,6 +766,32 @@ func secretCommand() *cobra.Command {
 func updateCommand() *cobra.Command {
 	var setupPath string
 	update := &cobra.Command{Use: "update", Short: "Approve or reject the current release candidate"}
+	update.AddCommand(&cobra.Command{
+		Use:  "status",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			candidate, err := release.LoadCandidate(setupPath)
+			if errors.Is(err, os.ErrNotExist) {
+				cmd.Println("candidate: none")
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			id, err := candidate.ID()
+			if err != nil {
+				return err
+			}
+			action := "none"
+			if authorization, authErr := release.LoadCandidateAuthorization(setupPath); authErr == nil && authorization.Candidate == id {
+				action = authorization.Action
+			} else if authErr != nil && !errors.Is(authErr, os.ErrNotExist) {
+				return authErr
+			}
+			cmd.Printf("candidate=%s release=%s authorization=%s\n", id, candidate.Release, action)
+			return nil
+		},
+	})
 	for _, action := range []string{"approve", "reject"} {
 		name := action
 		update.AddCommand(&cobra.Command{
