@@ -446,7 +446,28 @@ func setupStatus(setupPath string) (string, error) {
 			break
 		}
 	}
-	return fmt.Sprintf("Setup: %s\nSource: %s\nRelease: %s\nPrepared releases: %d\nActive release: %s", setup.Name, setup.SourceProvider, releaseStatus, len(prepared), active), nil
+	candidateStatus := "none"
+	if candidate, candidateErr := release.LoadCandidate(setupPath); candidateErr == nil {
+		id, idErr := candidate.ID()
+		if idErr != nil {
+			return "", idErr
+		}
+		action := "none"
+		if authorization, authErr := release.LoadCandidateAuthorization(setupPath); authErr == nil && authorization.Candidate == id {
+			action = authorization.Action
+		} else if authErr != nil && !errors.Is(authErr, os.ErrNotExist) {
+			return "", authErr
+		}
+		approved, approvedErr := release.CandidateApproved(setupPath)
+		if approvedErr != nil {
+			return "", approvedErr
+		}
+		decision := setup.Update.InstallationDecision(time.Now(), approved)
+		candidateStatus = fmt.Sprintf("%s release=%s authorization=%s policy=%s", id, candidate.Release, action, decision)
+	} else if !errors.Is(candidateErr, os.ErrNotExist) {
+		return "", candidateErr
+	}
+	return fmt.Sprintf("Setup: %s\nSource: %s\nRelease: %s\nPrepared releases: %d\nActive release: %s\nCandidate: %s", setup.Name, setup.SourceProvider, releaseStatus, len(prepared), active, candidateStatus), nil
 }
 
 func reconcileOnce(cmd *cobra.Command, setupPath, artifact string) (string, error) {

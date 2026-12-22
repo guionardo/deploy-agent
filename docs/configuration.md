@@ -151,7 +151,7 @@ Setup-scoped values are managed through the CLI rather than by editing vault fil
 
 For `update.policy = "prompt"`, an observed candidate can be inspected with `deploy-agent update status`, approved with `deploy-agent update approve`, or rejected with `deploy-agent update reject`. The decision is stored against the candidate's opaque identity and does not install or activate the release.
 
-The interactive `deploy-agent tui` exposes the same candidate status, approval, and rejection actions.
+The interactive `deploy-agent tui` exposes the same candidate status, approval, and rejection actions, and includes the current candidate authorization in its dashboard summary.
 
 Configuration and secret revisions are independent of application release revisions. Rotation must not require a new application release. Configuration changes must be reconciled atomically from the observer's perspective, with the old process retained until the new process passes its lifecycle gates.
 
