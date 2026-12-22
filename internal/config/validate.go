@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/pelletier/go-toml/v2"
 )
@@ -101,6 +102,8 @@ type installation struct {
 	}
 	Update struct {
 		Retain *int `toml:"retain-releases"`
+		Policy string
+		Window *UpdateWindow `toml:"window"`
 	}
 	Observability struct {
 		Endpoint       string `toml:"endpoint"`
@@ -122,9 +125,25 @@ type Setup struct {
 	SourceTokenRef string
 	SourceEndpoint string
 	RetainReleases int
+	Update         UpdatePolicy
 	SecretStore    SecretStore
 	Observability  Observability
 	Dependencies   map[string]DependencyTarget
+}
+
+// UpdatePolicy contains setup-local authorization settings. It is parsed and
+// validated here; installation decisions remain in the reconciliation layer.
+type UpdatePolicy struct {
+	Mode   string
+	Window *UpdateWindow
+}
+
+// UpdateWindow is an optional IANA-timezone maintenance window.
+type UpdateWindow struct {
+	Timezone string
+	Days     []string
+	Start    string
+	End      string
 }
 
 // Observability configures optional lifecycle event publication.
@@ -355,6 +374,10 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	if n := local.Update.Retain; n != nil && *n < 1 {
 		return Setup{}, errors.New("setup: update.retain-releases must be positive")
 	}
+	updatePolicy, err := validateUpdatePolicy(local.Update.Policy, local.Update.Window)
+	if err != nil {
+		return Setup{}, err
+	}
 	if endpoint := strings.TrimSpace(local.Observability.Endpoint); endpoint != "" {
 		parsed, err := url.Parse(endpoint)
 		if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
@@ -370,6 +393,7 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	setup := Setup{
 		Name:           local.Setup.Name,
 		RetainReleases: 0,
+		Update:         updatePolicy,
 		SecretStore: SecretStore{
 			Provider: local.Secrets.Provider,
 			Service:  local.Secrets.Service,
@@ -510,6 +534,54 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	}
 	setup.SourceSHA256 = hex.EncodeToString(digest)
 	return setup, nil
+}
+
+func validateUpdatePolicy(mode string, window *UpdateWindow) (UpdatePolicy, error) {
+	mode = strings.ToLower(strings.TrimSpace(mode))
+	if mode == "" {
+		mode = "manual"
+	}
+	if mode != "manual" && mode != "prompt" && mode != "automatic" {
+		return UpdatePolicy{}, errors.New("setup: update.policy must be manual, prompt, or automatic")
+	}
+	if mode == "automatic" && window == nil {
+		return UpdatePolicy{}, errors.New("setup: update.window is required for automatic policy")
+	}
+	if window == nil {
+		return UpdatePolicy{Mode: mode}, nil
+	}
+	window.Timezone = strings.TrimSpace(window.Timezone)
+	if window.Timezone == "" {
+		return UpdatePolicy{}, errors.New("setup: update.window.timezone is required")
+	}
+	if _, err := time.LoadLocation(window.Timezone); err != nil {
+		return UpdatePolicy{}, errors.New("setup: update.window.timezone must be a valid IANA timezone")
+	}
+	if len(window.Days) == 0 {
+		return UpdatePolicy{}, errors.New("setup: update.window.days must not be empty")
+	}
+	validDays := map[string]bool{"monday": true, "tuesday": true, "wednesday": true, "thursday": true, "friday": true, "saturday": true, "sunday": true}
+	seen := make(map[string]bool, len(window.Days))
+	for i, day := range window.Days {
+		day = strings.ToLower(strings.TrimSpace(day))
+		if !validDays[day] || seen[day] {
+			return UpdatePolicy{}, fmt.Errorf("setup: update.window.days[%d] must be a unique weekday", i)
+		}
+		seen[day] = true
+		window.Days[i] = day
+	}
+	window.Start = strings.TrimSpace(window.Start)
+	window.End = strings.TrimSpace(window.End)
+	if _, err := time.Parse("15:04", window.Start); err != nil {
+		return UpdatePolicy{}, errors.New("setup: update.window.start must use HH:MM")
+	}
+	if _, err := time.Parse("15:04", window.End); err != nil {
+		return UpdatePolicy{}, errors.New("setup: update.window.end must use HH:MM")
+	}
+	if window.Start == window.End {
+		return UpdatePolicy{}, errors.New("setup: update.window.start and end must differ")
+	}
+	return UpdatePolicy{Mode: mode, Window: window}, nil
 }
 
 func loopbackHost(host string) bool {

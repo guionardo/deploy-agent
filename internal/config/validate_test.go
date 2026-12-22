@@ -31,6 +31,46 @@ max-backoff-ms = 1000
 	require.Equal(t, ProxyRetry{MaxAttempts: 3, BackoffMS: 100, MaxBackoffMS: 1000}, loaded.ProxyRetry)
 }
 
+func TestLoadSetupUpdatePolicyAndWindow(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "setup.toml")
+	setup := "schema-version=1\n[setup]\nname='demo'\n[update]\npolicy='prompt'\n[update.window]\ntimezone='America/Sao_Paulo'\ndays=['sunday']\nstart='02:00'\nend='04:00'\n"
+	require.NoError(t, os.WriteFile(path, []byte(setup), 0600))
+
+	loaded, err := LoadSetupConfig(path)
+	require.NoError(t, err)
+	require.Equal(t, "prompt", loaded.Update.Mode)
+	require.Equal(t, &UpdateWindow{Timezone: "America/Sao_Paulo", Days: []string{"sunday"}, Start: "02:00", End: "04:00"}, loaded.Update.Window)
+}
+
+func TestLoadSetupUpdatePolicyDefaultsToManual(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[setup]\nname='demo'\n"), 0600))
+
+	loaded, err := LoadSetupConfig(path)
+	require.NoError(t, err)
+	require.Equal(t, "manual", loaded.Update.Mode)
+}
+
+func TestLoadSetupAutomaticPolicyRequiresValidWindow(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body string
+		want string
+	}{
+		{"missing window", "[update]\npolicy='automatic'\n", "update.window is required"},
+		{"invalid timezone", "[update]\npolicy='automatic'\n[update.window]\ntimezone='Mars/Olympus'\ndays=['sunday']\nstart='02:00'\nend='04:00'\n", "valid IANA timezone"},
+		{"invalid day", "[update]\npolicy='automatic'\n[update.window]\ntimezone='UTC'\ndays=['funday']\nstart='02:00'\nend='04:00'\n", "unique weekday"},
+		{"invalid time", "[update]\npolicy='automatic'\n[update.window]\ntimezone='UTC'\ndays=['sunday']\nstart='25:00'\nend='04:00'\n", "use HH:MM"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "setup.toml")
+			require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[setup]\nname='demo'\n"+tc.body), 0600))
+			_, err := LoadSetupConfig(path)
+			require.ErrorContains(t, err, tc.want)
+		})
+	}
+}
+
 func TestLoadManifestProxyRetryRejectsUnsafeBounds(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "deploy-agent.toml")
