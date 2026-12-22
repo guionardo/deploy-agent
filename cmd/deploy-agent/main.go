@@ -11,7 +11,9 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,13 +23,22 @@ import (
 	"github.com/guionardo/deploy-agent/internal/lifecycle"
 	"github.com/guionardo/deploy-agent/internal/proxy"
 	"github.com/guionardo/deploy-agent/internal/release"
+	nativeservice "github.com/guionardo/deploy-agent/internal/service"
 	"github.com/guionardo/deploy-agent/internal/setupstore"
 	"github.com/guionardo/deploy-agent/internal/setupwizard"
+	platformservice "github.com/kardianos/service"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
 
 func main() {
+	if !platformservice.Interactive() {
+		if err := runAsNativeService(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := rootCommand().Execute(); err != nil {
 		os.Exit(1)
 	}
@@ -57,6 +68,7 @@ func rootCommand() *cobra.Command {
 	root.AddCommand(environmentCommand(), secretCommand())
 	root.AddCommand(updateCommand())
 	root.AddCommand(adminCommand())
+	root.AddCommand(serviceCommand())
 	root.AddCommand(proxyCommand())
 	root.AddCommand(serveCommand(), prepareCommand(), releaseCommand(), fetchCommand())
 	for _, name := range []string{"status", "reconcile"} {
@@ -164,6 +176,38 @@ func rootCommand() *cobra.Command {
 		root.AddCommand(cmd)
 	}
 	return root
+}
+
+type nativeServiceProgram struct {
+	cancel context.CancelFunc
+	done   chan error
+}
+
+func (p *nativeServiceProgram) Start(platformservice.Service) error {
+	ctx, cancel := context.WithCancel(context.Background())
+	p.cancel = cancel
+	p.done = make(chan error, 1)
+	go func() { p.done <- rootCommand().ExecuteContext(ctx) }()
+	return nil
+}
+
+func (p *nativeServiceProgram) Stop(platformservice.Service) error {
+	p.cancel()
+	select {
+	case err := <-p.done:
+		return err
+	case <-time.After(10 * time.Second):
+		return errors.New("service: application did not stop within 10s")
+	}
+}
+
+func runAsNativeService() error {
+	program := &nativeServiceProgram{}
+	service, err := platformservice.New(program, &platformservice.Config{Name: "deploy-agent"})
+	if err != nil {
+		return fmt.Errorf("service: initialize: %w", err)
+	}
+	return service.Run()
 }
 
 func setupCommand() *cobra.Command {
@@ -892,6 +936,89 @@ func adminCommand() *cobra.Command {
 	serve.Flags().StringVar(&tokenFile, "token-file", "", "file containing the bearer token")
 	admin.AddCommand(serve)
 	return admin
+}
+
+func serviceCommand() *cobra.Command {
+	var setupPath, listen string
+	var port int
+	var userService bool
+	var userName string
+	command := &cobra.Command{Use: "service", Short: "Install and control the native host service"}
+	install := &cobra.Command{
+		Use:  "install",
+		Args: cobra.NoArgs,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			value, err := nativeService(setupPath, listen, port, userService, userName)
+			if err != nil {
+				return err
+			}
+			return value.Install()
+		},
+	}
+	for _, action := range []string{"start", "stop", "restart", "uninstall"} {
+		name := action
+		command.AddCommand(&cobra.Command{
+			Use:  name,
+			Args: cobra.NoArgs,
+			RunE: func(_ *cobra.Command, _ []string) error {
+				value, err := nativeService(setupPath, "", 0, false, "")
+				if err != nil {
+					return err
+				}
+				switch name {
+				case "start":
+					return value.Start()
+				case "stop":
+					return value.Stop()
+				case "restart":
+					return value.Restart()
+				case "uninstall":
+					return value.Uninstall()
+				default:
+					return fmt.Errorf("service: unsupported action %q", name)
+				}
+			},
+		})
+	}
+	for _, child := range command.Commands() {
+		child.Flags().StringVar(&setupPath, "setup", "setup.toml", "local setup file")
+	}
+	install.Flags().StringVar(&listen, "listen", "127.0.0.1:8080", "proxy listen address")
+	install.Flags().IntVar(&port, "port", 0, "loopback application port; zero selects one at startup")
+	install.Flags().BoolVar(&userService, "user", false, "install for the current user instead of the system")
+	install.Flags().StringVar(&userName, "user-name", "", "service account name")
+	return command
+}
+
+func nativeService(setupPath, listen string, port int, userService bool, userName string) (*nativeservice.Adapter, error) {
+	setup, err := config.LoadSetupConfig(setupPath)
+	if err != nil {
+		return nil, err
+	}
+	absSetup, err := filepath.Abs(setupPath)
+	if err != nil {
+		return nil, fmt.Errorf("service: setup path: %w", err)
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return nil, fmt.Errorf("service: executable: %w", err)
+	}
+	if port < 0 || port > 65535 {
+		return nil, errors.New("service: port must be between 0 and 65535")
+	}
+	if listen == "" {
+		listen = "127.0.0.1:8080"
+	}
+	return nativeservice.New(nativeservice.Spec{
+		Name:             "deploy-agent-" + setup.Name,
+		DisplayName:      "Deploy Agent - " + setup.Name,
+		Description:      "Deploy Agent application service for " + setup.Name,
+		Executable:       executable,
+		Arguments:        []string{"serve", "--setup", absSetup, "--active", "--listen", listen, "--port", strconv.Itoa(port)},
+		WorkingDirectory: filepath.Dir(absSetup),
+		UserService:      userService,
+		UserName:         userName,
+	})
 }
 
 func secretInput(cmd *cobra.Command, prompt bool) (string, error) {
