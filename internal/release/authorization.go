@@ -112,3 +112,27 @@ func LoadCandidateAuthorization(setupPath string) (CandidateAuthorization, error
 	}
 	return authorization, nil
 }
+
+// CandidateApproved reports whether the persisted approval matches the current
+// candidate identity. Missing or rejected decisions are not errors.
+func CandidateApproved(setupPath string) (bool, error) {
+	candidate, err := LoadCandidate(setupPath)
+	if err != nil {
+		return false, err
+	}
+	authorization, err := LoadCandidateAuthorization(setupPath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	if authorization.Action != "approve" {
+		return false, nil
+	}
+	id, err := candidate.ID()
+	if err != nil {
+		return false, err
+	}
+	return authorization.Candidate == id, nil
+}
