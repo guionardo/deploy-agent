@@ -135,6 +135,7 @@ func setupCommand() *cobra.Command {
 					).Value(&values.RuntimeProvider),
 					huh.NewInput().Title("Web executable").Description("Executable used to start the web process").Value(&values.Command).Validate(requiredField("web executable")),
 					huh.NewText().Title("Web arguments").Description("Optional; enter one argument per line").Value(&values.Arguments),
+					huh.NewText().Title("Environment references").Description("Optional; NAME=env:NAME or NAME=secret:NAME, one per line").Value(&values.Environment),
 					huh.NewInput().Title("Setup name").Description("Leave empty to use the application name").Value(&values.SetupName),
 				),
 			).Run(); err != nil {

@@ -26,7 +26,8 @@ deploy-agent setup
 Use `--manifest` and `--setup` to choose different output paths. The wizard
 does not install or activate an application, does not overwrite existing
 files, and asks only for secret references; secret values remain managed by
-the setup secret commands.
+the setup secret commands. It can also add application environment references
+such as `PUBLIC_URL=env:PUBLIC_URL` and `API_TOKEN=secret:API_TOKEN`.
 
 For a simple interactive status view, run:
 
