@@ -17,6 +17,7 @@ func TestWriteCreatesValidatedConfiguration(t *testing.T) {
 		RuntimeProvider: "generic",
 		Command:         "demo-server",
 		Arguments:       "--port\n9000",
+		Environment:     "PUBLIC_URL=env:PUBLIC_URL\nAPI_TOKEN=secret:API_TOKEN",
 		SetupName:       "demo",
 		SourceProvider:  "github-release",
 		Repository:      "owner/repo",
@@ -31,6 +32,8 @@ func TestWriteCreatesValidatedConfiguration(t *testing.T) {
 	setup, err := os.ReadFile(setupPath)
 	require.NoError(t, err)
 	require.Contains(t, string(manifest), `command = ["demo-server", "--port", "9000"]`)
+	require.Contains(t, string(manifest), `[process.web.environment]`)
+	require.Contains(t, string(manifest), `API_TOKEN = "secret:API_TOKEN"`)
 	require.Contains(t, string(setup), `provider = "github-release"`)
 	require.Contains(t, string(setup), `sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"`)
 }
@@ -49,4 +52,9 @@ func TestSetupTOMLOmitsUnusedSourceFields(t *testing.T) {
 	contents := setupTOML(Values{SetupName: "demo", SourceProvider: "none"})
 	require.NotContains(t, contents, "[source]")
 	require.NotContains(t, contents, "sha256")
+}
+
+func TestManifestTOMLRejectsMalformedEnvironmentReference(t *testing.T) {
+	_, err := manifestTOML(Values{Command: "demo-server", Environment: "BROKEN"})
+	require.ErrorContains(t, err, "environment references")
 }

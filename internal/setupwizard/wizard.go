@@ -17,6 +17,7 @@ type Values struct {
 	RuntimeProvider string
 	Command         string
 	Arguments       string
+	Environment     string
 	SetupName       string
 	SourceProvider  string
 	SourceURL       string
@@ -44,7 +45,11 @@ func Write(manifestPath, setupPath string, values Values) error {
 		return fmt.Errorf("setup: check setup path: %w", err)
 	}
 
-	manifestTemp, err := writeTemp(manifestPath, manifestTOML(values))
+	manifest, err := manifestTOML(values)
+	if err != nil {
+		return err
+	}
+	manifestTemp, err := writeTemp(manifestPath, manifest)
 	if err != nil {
 		return err
 	}
@@ -94,14 +99,34 @@ func writeTemp(path, contents string) (string, error) {
 	return tempName, nil
 }
 
-func manifestTOML(values Values) string {
+func manifestTOML(values Values) (string, error) {
 	command := []string{quote(values.Command)}
 	for _, argument := range strings.Split(values.Arguments, "\n") {
 		if strings.TrimSpace(argument) != "" {
 			command = append(command, quote(argument))
 		}
 	}
-	return fmt.Sprintf("schema-version = 1\n\n[application]\nname = %s\n\n[runtime]\nprovider = %s\n\n[process.web]\ncommand = [%s]\n\n[process.web.proxy.retry]\nmax-attempts = 2\nbackoff-ms = 50\nmax-backoff-ms = 500\n\n[process.web.restart]\nmax-attempts = 2\nbackoff-ms = 100\n", quote(values.ApplicationName), quote(values.RuntimeProvider), strings.Join(command, ", "))
+	environment, err := environmentTOML(values.Environment)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("schema-version = 1\n\n[application]\nname = %s\n\n[runtime]\nprovider = %s\n\n[process.web]\ncommand = [%s]\n%s\n[process.web.proxy.retry]\nmax-attempts = 2\nbackoff-ms = 50\nmax-backoff-ms = 500\n\n[process.web.restart]\nmax-attempts = 2\nbackoff-ms = 100\n", quote(values.ApplicationName), quote(values.RuntimeProvider), strings.Join(command, ", "), environment), nil
+}
+
+func environmentTOML(raw string) (string, error) {
+	if strings.TrimSpace(raw) == "" {
+		return "", nil
+	}
+	var builder strings.Builder
+	builder.WriteString("[process.web.environment]\n")
+	for _, line := range strings.Split(raw, "\n") {
+		name, reference, ok := strings.Cut(strings.TrimSpace(line), "=")
+		if !ok || strings.TrimSpace(name) == "" || strings.TrimSpace(reference) == "" {
+			return "", errors.New("setup: environment references must use NAME=env:NAME, NAME=secret:NAME, NAME=dotenv:NAME, or NAME=inherit:NAME")
+		}
+		fmt.Fprintf(&builder, "%s = %s\n", strings.TrimSpace(name), quote(reference))
+	}
+	return builder.String(), nil
 }
 
 func setupTOML(values Values) string {
