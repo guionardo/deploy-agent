@@ -51,6 +51,23 @@ func TestLoadSetupUpdatePolicyDefaultsToManual(t *testing.T) {
 	require.Equal(t, "manual", loaded.Update.Mode)
 }
 
+func TestLoadSetupDataRecoveryDefaultsAndValidates(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[setup]\nname='demo'\n[data]\npath='data/app.db'\n"), 0600))
+
+	loaded, err := LoadSetupConfig(path)
+	require.NoError(t, err)
+	require.Equal(t, DataConfig{Kind: "sqlite", Path: "data/app.db", RetainBackups: 3}, loaded.Data)
+}
+
+func TestLoadSetupRejectsAbsoluteDataPath(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[setup]\nname='demo'\n[data]\npath='/var/lib/app.db'\n"), 0600))
+
+	_, err := LoadSetupConfig(path)
+	require.ErrorContains(t, err, "data.path must be a non-empty relative local path")
+}
+
 func TestLoadSetupAutomaticPolicyRequiresValidWindow(t *testing.T) {
 	for _, tc := range []struct {
 		name string

@@ -6,6 +6,12 @@ name = "demo"
 [update]
 retain-releases = 3
 
+# Optional SQLite persistent-data recovery. This is separate from release rollback.
+# [data]
+# kind = "sqlite"
+# path = "data/app.db"
+# retain-backups = 3
+
 # Optional HTTP source used by `deploy-agent reconcile` when --artifact is omitted.
 # [source]
 # provider = "http"

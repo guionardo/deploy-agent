@@ -146,6 +146,27 @@ Maps to QS-011.
 Evidence: identity output, service definition, manager logs, setup state before
 and after, and corrected retry result.
 
+### QF-08 — SQLite data backup and recovery
+
+Maps to QS-017.
+
+1. Configure `[data]` with a disposable SQLite path and a small
+   `retain-backups` value, then create representative data.
+2. Run `deploy-agent data backup --setup setup.toml` before a test migration
+   or other destructive change. Verify the snapshot, metadata and
+   `data_backup` event.
+3. Change the disposable database, then run
+   `deploy-agent data restore --setup setup.toml --backup PATH` without
+   `--yes`; verify that the command refuses to replace the database. Repeat
+   with `--yes` while the application is stopped or in maintenance mode.
+4. Corrupt a disposable copy and verify that integrity validation fails and
+   the current database remains unchanged. Create more backups than the
+   retention count and verify that recovery-referenced snapshots remain.
+
+Evidence: setup data configuration, backup and recovery paths, SQLite query
+results before and after restore, lifecycle events, and retained snapshot
+listing.
+
 ## Completion checklist
 
 - [ ] Every scenario has a metadata file and outcome.
