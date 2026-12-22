@@ -72,11 +72,16 @@ func rootCommand() *cobra.Command {
 					if discover {
 						result, err := release.DiscoverConfiguredWithStatus(cmd.Context(), local)
 						if err != nil {
-							return fmt.Errorf("discovery %s: %w", release.DiscoveryStatusFromError(err), err)
+							status := release.DiscoveryStatusFromError(err)
+							_ = lifecycle.RecordDiscovery(cmd.Context(), local, string(status), "", "failure")
+							return fmt.Errorf("discovery %s: %w", status, err)
 						}
 						id, err := result.Candidate.ID()
 						if err != nil {
 							return err
+						}
+						if err := lifecycle.RecordDiscovery(cmd.Context(), local, string(result.Status), id, "success"); err != nil {
+							return fmt.Errorf("discovery: record event: %w", err)
 						}
 						cmd.Printf("discovered status=%s %s release=%s digest=%s\n", result.Status, id, result.Candidate.Release, result.Candidate.Digest)
 						return nil
