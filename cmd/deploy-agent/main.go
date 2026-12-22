@@ -90,7 +90,12 @@ func rootCommand() *cobra.Command {
 								if err := lifecycle.RecordDiscovery(cmd.Context(), local, string(result.Status), id, "success"); err != nil {
 									return fmt.Errorf("discovery: record event: %w", err)
 								}
-								cmd.Printf("discovered status=%s %s release=%s digest=%s\n", result.Status, id, result.Candidate.Release, result.Candidate.Digest)
+								setup, err := config.LoadSetupConfig(local)
+								if err != nil {
+									return err
+								}
+								decision := setup.Update.InstallationDecision(time.Now(), false)
+								cmd.Printf("discovered status=%s policy=%s %s release=%s digest=%s\n", result.Status, decision, id, result.Candidate.Release, result.Candidate.Digest)
 							}
 							if !watch {
 								return nil
