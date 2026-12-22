@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -169,6 +171,17 @@ func TestResolveReleaseManifest(t *testing.T) {
 	require.NoError(t, err)
 	_, err = resolveReleaseManifest("deploy-agent.toml", "release", setup, false, true)
 	require.ErrorContains(t, err, "--active")
+}
+
+func TestSelectLoopbackPort(t *testing.T) {
+	port, err := selectLoopbackPort()
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, port, 1)
+	require.LessOrEqual(t, port, 65535)
+
+	listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
+	require.NoError(t, err)
+	require.NoError(t, listener.Close())
 }
 
 func mustResolveManifest(t *testing.T, manifestPath, releaseDir, setupPath string, changed, active bool) string {

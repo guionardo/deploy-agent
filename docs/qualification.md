@@ -18,7 +18,7 @@ These are future scenarios, not completed tests. A result must identify platform
 | QS-012 | Manage environment values and secrets through setup-scoped CLI commands, reject secret-value disclosure, and resolve configuration, dotenv, and secret revisions safely. | Integration | REQ-006, REQ-011, REQ-012 |
 | QS-013 | Rotate, back up, restore, and recover secrets. | System/manual | REQ-012 |
 | QS-014 | Serialize concurrent administrative operations and reject unauthorized IPC. | Integration/system | REQ-015 |
-| QS-015 | Allocate loopback ports and report conflicts. | Integration | REQ-010 |
+| QS-015 | Allocate explicit and dynamic loopback ports, inject the selected `PORT`, and report conflicts. | Integration | REQ-010 |
 | QS-016 | Drain HTTP requests while switching healthy releases. | System/manual | REQ-010 |
 | QS-017 | Back up and recover SQLite while distinguishing app rollback from data recovery. | System/manual | REQ-013 |
 | QS-018 | Verify correlated local lifecycle records with export disabled, enabled and offline. Check redaction, failed and successful operations, endpoint injection precedence, and no duplicate events when a configured source is reconciled repeatedly. | Integration | REQ-014 |

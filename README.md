@@ -46,6 +46,11 @@ The proxy and the backend derived from `--port` bind to `127.0.0.1` by default. 
 deploy-agent serve --manifest deploy-agent.toml --setup setup.toml --port 9000
 ```
 
+Use `--port 0` to select an available loopback backend port automatically for
+applications that honor the injected `PORT` variable. The application must
+bind that port promptly; the agent still exposes the proxy on the configured
+`--listen` address.
+
 It loads the bounded retry policy from the manifest, supervises the application
 process, checks readiness before switching traffic, returns a safe `503`
 maintenance response when unavailable, and drains accepted requests on
