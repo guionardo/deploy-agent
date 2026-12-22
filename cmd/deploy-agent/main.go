@@ -280,6 +280,9 @@ func tuiCommand() *cobra.Command {
 					huh.NewNote().Title("Deploy Agent status").Description(summary),
 					huh.NewSelect[string]().Title("Action").Options(
 						huh.NewOption("Reconcile configured source", "reconcile"),
+						huh.NewOption("Show candidate authorization", "update-status"),
+						huh.NewOption("Approve current candidate", "update-approve"),
+						huh.NewOption("Reject current candidate", "update-reject"),
 						huh.NewOption("Refresh status", "refresh"),
 						huh.NewOption("List environment values", "env-list"),
 						huh.NewOption("Set environment value", "env-set"),
@@ -299,6 +302,36 @@ func tuiCommand() *cobra.Command {
 						return err
 					}
 					fmt.Fprintf(cmd.OutOrStdout(), "Reconciled: %s\n", state)
+				case "update-status":
+					candidate, err := release.LoadCandidate(setupPath)
+					if errors.Is(err, os.ErrNotExist) {
+						fmt.Fprintln(cmd.OutOrStdout(), "Candidate: none")
+						continue
+					}
+					if err != nil {
+						return err
+					}
+					id, err := candidate.ID()
+					if err != nil {
+						return err
+					}
+					actionName := "none"
+					if authorization, authErr := release.LoadCandidateAuthorization(setupPath); authErr == nil && authorization.Candidate == id {
+						actionName = authorization.Action
+					} else if authErr != nil && !errors.Is(authErr, os.ErrNotExist) {
+						return authErr
+					}
+					fmt.Fprintf(cmd.OutOrStdout(), "Candidate: %s release=%s authorization=%s\n", id, candidate.Release, actionName)
+				case "update-approve", "update-reject":
+					actionName := strings.TrimPrefix(action, "update-")
+					authorization, err := release.SetCandidateAuthorization(setupPath, actionName)
+					if err != nil {
+						return err
+					}
+					if err := lifecycle.RecordAdministrative(cmd.Context(), setupPath, "release_candidate_"+actionName, authorization.Candidate, "success"); err != nil {
+						return err
+					}
+					fmt.Fprintf(cmd.OutOrStdout(), "Candidate %s: %s\n", actionName, authorization.Candidate)
 				case "env-list":
 					if err := displayEnvironment(cmd, setupPath); err != nil {
 						return err
