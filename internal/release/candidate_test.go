@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -28,9 +29,11 @@ func TestCandidateRoundTrip(t *testing.T) {
 	got, err := LoadCandidate(setup)
 	require.NoError(t, err)
 	require.Equal(t, want, got)
-	info, err := os.Stat(filepath.Join(filepath.Dir(setup), ".deploy-agent", "demo", "candidate.json"))
-	require.NoError(t, err)
-	require.Equal(t, os.FileMode(0600), info.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		info, err := os.Stat(filepath.Join(filepath.Dir(setup), ".deploy-agent", "demo", "candidate.json"))
+		require.NoError(t, err)
+		require.Equal(t, os.FileMode(0600), info.Mode().Perm())
+	}
 }
 
 func TestLoadCandidateWithoutFile(t *testing.T) {

@@ -52,7 +52,9 @@ func (c Candidate) ID() (string, error) {
 	return hex.EncodeToString(hash[:]), nil
 }
 
-// SaveCandidate atomically persists one setup-scoped candidate.
+// SaveCandidate atomically persists one setup-scoped candidate. The file uses
+// 0600 permissions where supported; the setup-scoped directory remains the
+// protection boundary on platforms that do not expose POSIX mode bits.
 func SaveCandidate(setupPath string, candidate Candidate) error {
 	if err := validateCandidate(candidate); err != nil {
 		return err
