@@ -15,6 +15,42 @@ import (
 	"github.com/guionardo/deploy-agent/internal/setupstore"
 )
 
+// DiscoveryStatus describes the outcome of observing a configured source.
+type DiscoveryStatus string
+
+const (
+	DiscoveryNew         DiscoveryStatus = "new"
+	DiscoveryChanged     DiscoveryStatus = "changed"
+	DiscoveryUnchanged   DiscoveryStatus = "unchanged"
+	DiscoveryUnavailable DiscoveryStatus = "unavailable"
+	DiscoveryInvalid     DiscoveryStatus = "invalid"
+)
+
+// DiscoveryResult contains the persisted candidate and its relation to the
+// previously observed candidate.
+type DiscoveryResult struct {
+	Candidate Candidate
+	Status    DiscoveryStatus
+}
+
+type discoveryError struct {
+	status DiscoveryStatus
+	err    error
+}
+
+func (e *discoveryError) Error() string { return e.err.Error() }
+func (e *discoveryError) Unwrap() error { return e.err }
+
+// DiscoveryStatusFromError classifies a failed discovery without exposing
+// credentials or response bodies.
+func DiscoveryStatusFromError(err error) DiscoveryStatus {
+	var discoveryErr *discoveryError
+	if errors.As(err, &discoveryErr) {
+		return discoveryErr.status
+	}
+	return DiscoveryInvalid
+}
+
 // DiscoverConfigured observes and persists a candidate without downloading,
 // preparing, or activating an artifact.
 func DiscoverConfigured(ctx context.Context, setupPath string) (Candidate, error) {
@@ -32,6 +68,28 @@ func DiscoverConfigured(ctx context.Context, setupPath string) (Candidate, error
 	default:
 		return Candidate{}, errors.New("source: discovery is not supported for this provider")
 	}
+}
+
+// DiscoverConfiguredWithStatus observes a source and compares it with the
+// previously persisted candidate identity.
+func DiscoverConfiguredWithStatus(ctx context.Context, setupPath string) (DiscoveryResult, error) {
+	previous, previousErr := LoadCandidate(setupPath)
+	candidate, err := DiscoverConfigured(ctx, setupPath)
+	if err != nil {
+		return DiscoveryResult{Status: DiscoveryStatusFromError(err)}, err
+	}
+	status := DiscoveryNew
+	if previousErr == nil {
+		previousID, previousIDErr := previous.ID()
+		candidateID, candidateIDErr := candidate.ID()
+		if previousIDErr == nil && candidateIDErr == nil {
+			status = DiscoveryChanged
+			if previousID == candidateID {
+				status = DiscoveryUnchanged
+			}
+		}
+	}
+	return DiscoveryResult{Candidate: candidate, Status: status}, nil
 }
 
 type discoveredGitHubRelease struct {
@@ -207,14 +265,14 @@ func getDiscoveryJSON(ctx context.Context, endpoint, header, value string, targe
 	}
 	response, err := (&http.Client{Timeout: 30 * time.Second}).Do(request)
 	if err != nil {
-		return fmt.Errorf("request: %w", err)
+		return &discoveryError{status: DiscoveryUnavailable, err: fmt.Errorf("request: %w", err)}
 	}
 	defer response.Body.Close()
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return fmt.Errorf("request returned HTTP %d", response.StatusCode)
+		return &discoveryError{status: DiscoveryUnavailable, err: fmt.Errorf("request returned HTTP %d", response.StatusCode)}
 	}
 	if err := json.NewDecoder(response.Body).Decode(target); err != nil {
-		return errors.New("invalid release response")
+		return &discoveryError{status: DiscoveryInvalid, err: errors.New("invalid release response")}
 	}
 	return nil
 }

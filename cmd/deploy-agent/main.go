@@ -70,15 +70,15 @@ func rootCommand() *cobra.Command {
 						return errors.New("--discover cannot be combined with --artifact or --watch")
 					}
 					if discover {
-						candidate, err := release.DiscoverConfigured(cmd.Context(), local)
+						result, err := release.DiscoverConfiguredWithStatus(cmd.Context(), local)
+						if err != nil {
+							return fmt.Errorf("discovery %s: %w", release.DiscoveryStatusFromError(err), err)
+						}
+						id, err := result.Candidate.ID()
 						if err != nil {
 							return err
 						}
-						id, err := candidate.ID()
-						if err != nil {
-							return err
-						}
-						cmd.Printf("discovered %s release=%s digest=%s\n", id, candidate.Release, candidate.Digest)
+						cmd.Printf("discovered status=%s %s release=%s digest=%s\n", result.Status, id, result.Candidate.Release, result.Candidate.Digest)
 						return nil
 					}
 					if watch && artifact != "" {
