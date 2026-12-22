@@ -58,6 +58,19 @@ func TestReconcileStartsAndStopsProcess(t *testing.T) {
 	}
 }
 
+func TestRecordDiscoveryWritesSanitizedEvent(t *testing.T) {
+	dir := t.TempDir()
+	setupPath := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(setupPath, []byte("schema-version=1\n[setup]\nname='demo'\n"), 0600))
+
+	require.NoError(t, RecordDiscovery(context.Background(), setupPath, "changed", "candidate-id", "success"))
+	events, err := os.ReadFile(filepath.Join(dir, ".deploy-agent", "demo", "events.jsonl"))
+	require.NoError(t, err)
+	require.Contains(t, string(events), `"type":"release_discovery_changed"`)
+	require.Contains(t, string(events), `"revision":"candidate-id"`)
+	require.NotContains(t, string(events), "token")
+}
+
 func TestLifecycleHelper(t *testing.T) {
 	if os.Getenv("DEPLOY_AGENT_LIFECYCLE_HELPER") != "1" {
 		return

@@ -331,6 +331,10 @@ func (m *Manager) transition(state, kind, revision string) error {
 }
 
 func (m *Manager) recordEvent(kind, revision string) error {
+	return m.recordEventOutcome(kind, revision, "success")
+}
+
+func (m *Manager) recordEventOutcome(kind, revision, outcome string) error {
 	if m.operation == "" {
 		m.operation = newOperationID()
 	}
@@ -343,8 +347,23 @@ func (m *Manager) recordEvent(kind, revision string) error {
 		NextState:     m.state.State,
 		State:         m.state.State,
 		Revision:      revision,
-		Outcome:       "success",
+		Outcome:       outcome,
 	})
+}
+
+// RecordDiscovery writes a sanitized release-discovery event to the setup
+// lifecycle log and publishes it when observability is configured.
+func RecordDiscovery(ctx context.Context, setupPath, status, revision, outcome string) error {
+	manager, err := New(setupPath)
+	if err != nil {
+		return err
+	}
+	eventErr := manager.recordEventOutcome("release_discovery_"+status, revision, outcome)
+	closeErr := manager.Close(ctx)
+	if eventErr != nil {
+		return eventErr
+	}
+	return closeErr
 }
 
 func (m *Manager) persist() error {
