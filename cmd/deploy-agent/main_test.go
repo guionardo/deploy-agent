@@ -188,7 +188,7 @@ func TestSetupStatusWithoutReleasePin(t *testing.T) {
 
 	status, err := setupStatus(setupPath)
 	require.NoError(t, err)
-	require.Equal(t, "Setup: demo\nSource: \nRelease: no release pin configured\nPrepared releases: 0\nActive release: none", status)
+	require.Equal(t, "Setup: demo\nSource: \nRelease: no release pin configured\nPrepared releases: 0\nActive release: none\nCandidate: none", status)
 }
 
 func TestDisplaySecretsDoesNotExposeValues(t *testing.T) {
