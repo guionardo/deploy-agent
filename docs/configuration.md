@@ -5,7 +5,7 @@
 `deploy-agent validate` supports the following configuration subset. Both documents require integer `schema-version = 1`. Unknown fields and unsupported versions fail validation. The validator does not execute processes; runtime lifecycle and process supervision are provided by `serve`.
 
 - [Application manifest](../examples/deploy-agent.toml) requires nonblank `application.name`, `runtime.provider` and a string array `process.web.command` starting with an executable name. Optional fields are `runtime.version` (string) and `process.web.health.path` (absolute path without query or fragment). Executable availability is checked during lifecycle reconciliation before a process starts. The implemented runtime boundary currently supports `generic` and `python-uv`; `python-uv` commands must start with `uv`.
-- [Local setup](../examples/setup.toml) requires a nonblank `setup.name`. Optional `update.retain-releases` counts previous releases and must be at least one when supplied. Optional `update.policy` accepts `manual` (default), `prompt`, or `automatic`; automatic policy requires an explicit `[update.window]` with an IANA timezone, weekdays, and distinct `HH:MM` start/end values. Overnight windows continue into the following day, while the configured weekday identifies the start of the window. These fields are validated and loaded but do not authorize installation yet. Optional `[observability].endpoint` publishes sanitized lifecycle events through OTLP/HTTP; HTTPS is required for remote endpoints, while HTTP is accepted only for loopback. Set `observability.inject-endpoint = true` to inject that endpoint as `OTEL_EXPORTER_OTLP_ENDPOINT` into the application unless the manifest or CLI already supplies the variable. Optional `[secrets]` selects `file` (default) or `os`; the latter uses the host credential store with its configured service and account. Validation performs no cleanup.
+- [Local setup](../examples/setup.toml) requires a nonblank `setup.name`. Optional `update.retain-releases` counts previous releases and must be at least one when supplied. Optional `update.policy` accepts `manual` (default), `prompt`, or `automatic`; automatic policy requires an explicit `[update.window]` with an IANA timezone, weekdays, and distinct `HH:MM` start/end values. Overnight windows continue into the following day, while the configured weekday identifies the start of the window. These fields are validated and loaded but do not authorize installation yet. Optional `[data]` configures the first persistent-data recovery path: `kind = "sqlite"`, a relative `path`, and positive `retain-backups` (default 3). Optional `[observability].endpoint` publishes sanitized lifecycle events through OTLP/HTTP; HTTPS is required for remote endpoints, while HTTP is accepted only for loopback. Set `observability.inject-endpoint = true` to inject that endpoint as `OTEL_EXPORTER_OTLP_ENDPOINT` into the application unless the manifest or CLI already supplies the variable. Optional `[secrets]` selects `file` (default) or `os`; the latter uses the host credential store with its configured service and account. Validation performs no cleanup.
 
 Update policy and maintenance-window fields are specified by [ADR-0022](adr/0022-update-authorization-and-maintenance-windows.md). They are validated and loaded for future authorization enforcement; the shared policy decision returns `manual`, `pending`, `authorized`, or `scheduled`, while discovery remains separate from installation.
 
@@ -55,6 +55,8 @@ the host credential store and fails explicitly when that store is unavailable.
 It never falls back silently to a file.
 
 Release retention is also setup-local. For example, `[update].retain-releases = 3` keeps the active release plus up to three previous releases as rollback backups. Cleanup must preserve active, candidate, and recovery-referenced releases, and retention does not include persistent application data.
+
+Persistent data recovery is independent from release rollback. With `[data]` configured, `deploy-agent data backup --setup setup.toml` creates a consistent SQLite snapshot in `.deploy-agent/<setup-name>/data-backups/` and applies `retain-backups`. `deploy-agent data restore --setup setup.toml --backup PATH --yes` checks integrity and replaces the configured database from a staged file. The confirmation flag is mandatory, the application must be placed in maintenance or stopped to prevent writes, and a failed validation or copy leaves the current database unchanged. Backups used by recovery records are retained even when they exceed the normal count.
 
 A complete configuration example keeps portable deployment intent in
 `deploy-agent.toml`, setup-local policy in `setup.toml`, and dotenv values in
@@ -114,6 +116,11 @@ provider = "file"
 
 [dependencies.database]
 connection = "secret:DATABASE_URL"
+
+[data]
+kind = "sqlite"
+path = "data/app.db"
+retain-backups = 3
 
 [observability]
 # HTTP is intentionally limited to a collector on this host.

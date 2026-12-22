@@ -19,6 +19,12 @@ An already published artifact takes precedence after successful verification, in
 
 This covers process interruption during local staging for REQ-007 and REQ-008. Power-loss durability, full transition history and publisher authentication remain future work. Preparation, activation and setup-scoped retention leave application data untouched.
 
+### Persistent-data recovery
+
+Release rollback and data recovery are separate operations. When `[data]` configures a SQLite file, `deploy-agent data backup` creates a consistent snapshot before an operator performs a destructive migration or other change. Snapshots are stored under the setup's private `.deploy-agent/<setup>/data-backups/` directory and are cleaned according to `data.retain-backups`, except for snapshots referenced by recovery records.
+
+`deploy-agent data restore --backup PATH --yes` validates the snapshot and replaces the configured database from a staged file. The command requires explicit confirmation and does not stop the application; the operator must prevent concurrent writes and verify schema compatibility first. It never changes the active release. Validation or copy failures leave the current database untouched and are recorded as failed data-recovery events.
+
 ## Proposed full lifecycle
 
 ```mermaid

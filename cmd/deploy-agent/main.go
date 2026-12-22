@@ -20,6 +20,7 @@ import (
 	"github.com/charmbracelet/huh"
 	adminservice "github.com/guionardo/deploy-agent/internal/admin"
 	"github.com/guionardo/deploy-agent/internal/config"
+	recoverydata "github.com/guionardo/deploy-agent/internal/data"
 	"github.com/guionardo/deploy-agent/internal/lifecycle"
 	"github.com/guionardo/deploy-agent/internal/proxy"
 	"github.com/guionardo/deploy-agent/internal/release"
@@ -66,6 +67,7 @@ func rootCommand() *cobra.Command {
 	root.AddCommand(setupCommand())
 	root.AddCommand(tuiCommand())
 	root.AddCommand(environmentCommand(), secretCommand())
+	root.AddCommand(dataCommand())
 	root.AddCommand(updateCommand())
 	root.AddCommand(adminCommand())
 	root.AddCommand(serviceCommand())
@@ -176,6 +178,42 @@ func rootCommand() *cobra.Command {
 		root.AddCommand(cmd)
 	}
 	return root
+}
+
+func dataCommand() *cobra.Command {
+	var setup string
+	var backupPath string
+	var confirm bool
+	command := &cobra.Command{Use: "data", Short: "Back up or restore configured persistent application data"}
+	backup := &cobra.Command{
+		Use: "backup", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			record, err := recoverydata.Backup(cmd.Context(), setup)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintln(cmd.OutOrStdout(), record.Path)
+			return nil
+		},
+	}
+	restore := &cobra.Command{
+		Use: "restore", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if backupPath == "" {
+				return errors.New("data restore: --backup is required")
+			}
+			if !confirm {
+				return errors.New("data restore: pass --yes to confirm replacing configured application data")
+			}
+			return recoverydata.Restore(cmd.Context(), setup, backupPath, true)
+		},
+	}
+	restore.Flags().StringVar(&backupPath, "backup", "", "backup file created by data backup")
+	restore.Flags().BoolVar(&confirm, "yes", false, "confirm replacement of configured application data")
+	backup.Flags().StringVar(&setup, "setup", "setup.toml", "local setup file")
+	restore.Flags().StringVar(&setup, "setup", "setup.toml", "local setup file")
+	command.AddCommand(backup, restore)
+	return command
 }
 
 type nativeServiceProgram struct {

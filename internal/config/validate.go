@@ -105,6 +105,11 @@ type installation struct {
 		Policy string
 		Window *UpdateWindow `toml:"window"`
 	}
+	Data struct {
+		Kind          string
+		Path          string
+		RetainBackups *int `toml:"retain-backups"`
+	}
 	Observability struct {
 		Endpoint       string `toml:"endpoint"`
 		InjectEndpoint bool   `toml:"inject-endpoint"`
@@ -125,10 +130,18 @@ type Setup struct {
 	SourceTokenRef string
 	SourceEndpoint string
 	RetainReleases int
+	Data           DataConfig
 	Update         UpdatePolicy
 	SecretStore    SecretStore
 	Observability  Observability
 	Dependencies   map[string]DependencyTarget
+}
+
+// DataConfig identifies setup-local persistent data supported by recovery.
+type DataConfig struct {
+	Kind          string
+	Path          string
+	RetainBackups int
 }
 
 // UpdatePolicy contains setup-local authorization settings. It is parsed and
@@ -374,6 +387,10 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	if n := local.Update.Retain; n != nil && *n < 1 {
 		return Setup{}, errors.New("setup: update.retain-releases must be positive")
 	}
+	dataConfig, err := validateDataConfig(local.Data.Kind, local.Data.Path, local.Data.RetainBackups)
+	if err != nil {
+		return Setup{}, err
+	}
 	updatePolicy, err := validateUpdatePolicy(local.Update.Policy, local.Update.Window)
 	if err != nil {
 		return Setup{}, err
@@ -393,6 +410,7 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	setup := Setup{
 		Name:           local.Setup.Name,
 		RetainReleases: 0,
+		Data:           dataConfig,
 		Update:         updatePolicy,
 		SecretStore: SecretStore{
 			Provider: local.Secrets.Provider,
@@ -534,6 +552,31 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	}
 	setup.SourceSHA256 = hex.EncodeToString(digest)
 	return setup, nil
+}
+
+func validateDataConfig(kind, path string, retain *int) (DataConfig, error) {
+	kind = strings.TrimSpace(kind)
+	path = strings.TrimSpace(path)
+	if kind == "" && path == "" {
+		return DataConfig{}, nil
+	}
+	if kind == "" {
+		kind = "sqlite"
+	}
+	if kind != "sqlite" {
+		return DataConfig{}, errors.New("setup: data.kind must be sqlite")
+	}
+	if path == "" || filepath.IsAbs(path) || !filepath.IsLocal(path) {
+		return DataConfig{}, errors.New("setup: data.path must be a non-empty relative local path")
+	}
+	count := 3
+	if retain != nil {
+		count = *retain
+	}
+	if count < 1 {
+		return DataConfig{}, errors.New("setup: data.retain-backups must be positive")
+	}
+	return DataConfig{Kind: kind, Path: path, RetainBackups: count}, nil
 }
 
 func validateUpdatePolicy(mode string, window *UpdateWindow) (UpdatePolicy, error) {
