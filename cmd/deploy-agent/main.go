@@ -59,12 +59,28 @@ func rootCommand() *cobra.Command {
 	for _, name := range []string{"status", "reconcile"} {
 		var local, artifact string
 		var watch bool
+		var discover bool
 		var interval time.Duration
 		cmd := &cobra.Command{
 			Use: name, Short: "Check whether the pinned artifact is staged",
 			Args: cobra.NoArgs,
 			RunE: func(cmd *cobra.Command, _ []string) error {
 				if name == "reconcile" {
+					if discover && (artifact != "" || watch) {
+						return errors.New("--discover cannot be combined with --artifact or --watch")
+					}
+					if discover {
+						candidate, err := release.DiscoverConfigured(cmd.Context(), local)
+						if err != nil {
+							return err
+						}
+						id, err := candidate.ID()
+						if err != nil {
+							return err
+						}
+						cmd.Printf("discovered %s release=%s digest=%s\n", id, candidate.Release, candidate.Digest)
+						return nil
+					}
 					if watch && artifact != "" {
 						return errors.New("--watch cannot be combined with --artifact")
 					}
@@ -105,8 +121,9 @@ func rootCommand() *cobra.Command {
 		}
 		cmd.Flags().StringVar(&local, "setup", "setup.toml", "local setup file")
 		if name == "reconcile" {
-			cmd.Short = "Verify and stage a pinned local artifact without activating it"
+			cmd.Short = "Verify, discover, or stage a pinned local artifact without activating it"
 			cmd.Flags().StringVar(&artifact, "artifact", "", "local artifact file; omit when setup.source.url is configured")
+			cmd.Flags().BoolVar(&discover, "discover", false, "discover and persist the configured release candidate without downloading or activating it")
 			cmd.Flags().BoolVar(&watch, "watch", false, "repeat configured-source reconciliation until interrupted")
 			cmd.Flags().DurationVar(&interval, "interval", 5*time.Minute, "delay between --watch reconciliations")
 		}
