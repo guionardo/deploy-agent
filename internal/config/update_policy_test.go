@@ -49,3 +49,25 @@ func TestUpdatePolicyWithinWindowUsesConfiguredTimezone(t *testing.T) {
 func TestUpdatePolicyWithoutWindowIsClosed(t *testing.T) {
 	require.False(t, (UpdatePolicy{Mode: "automatic"}).WithinWindow(time.Now()))
 }
+
+func TestUpdatePolicyInstallationDecision(t *testing.T) {
+	now := time.Date(2026, time.December, 20, 23, 0, 0, 0, time.UTC)
+	window := &UpdateWindow{Timezone: "UTC", Days: []string{"sunday"}, Start: "22:00", End: "02:00"}
+	for _, tc := range []struct {
+		name     string
+		policy   UpdatePolicy
+		explicit bool
+		want     AuthorizationDecision
+	}{
+		{"manual without request", UpdatePolicy{Mode: "manual"}, false, DecisionManual},
+		{"manual explicit", UpdatePolicy{Mode: "manual"}, true, DecisionAuthorized},
+		{"prompt awaits approval", UpdatePolicy{Mode: "prompt", Window: window}, false, DecisionPending},
+		{"prompt approved in window", UpdatePolicy{Mode: "prompt", Window: window}, true, DecisionAuthorized},
+		{"automatic in window", UpdatePolicy{Mode: "automatic", Window: window}, false, DecisionAuthorized},
+		{"automatic outside window", UpdatePolicy{Mode: "automatic", Window: &UpdateWindow{Timezone: "UTC", Days: []string{"monday"}, Start: "02:00", End: "04:00"}}, false, DecisionScheduled},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, tc.policy.InstallationDecision(now, tc.explicit))
+		})
+	}
+}
