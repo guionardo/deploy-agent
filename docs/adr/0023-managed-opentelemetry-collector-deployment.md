@@ -54,4 +54,4 @@ limits and telemetry outage behavior on Linux, Windows and macOS.
 
 ## Qualification
 
-[QS-018](../qualification.md) and [QS-021](../qualification.md).
+[QS-018](../qualification.md) and [QS-022](../qualification.md).

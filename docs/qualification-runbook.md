@@ -167,6 +167,31 @@ Evidence: setup data configuration, backup and recovery paths, SQLite query
 results before and after restore, lifecycle events, and retained snapshot
 listing.
 
+### QF-09 — managed OpenTelemetry Collector lifecycle
+
+Maps to QS-022.
+
+1. On a disposable setup, configure `[observability.collector]` with a local
+   Collector executable, its trusted SHA-256, a loopback OTLP endpoint and a
+   loopback readiness URL. Record the executable path, digest source and
+   Collector version in `metadata.txt`.
+2. Start the application with endpoint injection enabled. Verify that the
+   Collector and application have independent readiness evidence, the
+   application receives `OTEL_EXPORTER_OTLP_ENDPOINT`, and lifecycle events
+   reach the local Collector without exposing credentials or telemetry bodies.
+3. Replace the configured executable with a different file and verify that the
+   digest mismatch prevents Collector startup while the application can still
+   activate. Restore the trusted executable and repeat the startup check.
+4. Stop the Collector or make its readiness endpoint unavailable. Verify the
+   bounded restart attempts, `collector_start_failed` or equivalent sanitized
+   events, continued application service, and clean shutdown of both processes.
+
+Run this scenario independently on Linux, Windows and macOS. Record the
+Collector process identity, endpoint binding, restart count, application
+readiness, lifecycle events and final process list. Do not copy Collector
+configuration secrets, exporter tokens, request bodies or response payloads
+into evidence.
+
 ## Completion checklist
 
 - [ ] Every scenario has a metadata file and outcome.
@@ -174,3 +199,4 @@ listing.
 - [ ] No production path, credential, or secret value appears in evidence.
 - [ ] Active and recovery-referenced releases were verified before cleanup.
 - [ ] Failed scenarios include the first failing artifact and a follow-up issue.
+- [ ] QF-09 records Collector and application health independently on all supported platforms.

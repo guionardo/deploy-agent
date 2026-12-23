@@ -35,7 +35,7 @@ the bytes to acquire. See [ADR-0020](adr/0020-azure-devops-source-modes.md).
 
 ## Observability Collector managed by Deploy Agent
 
-Status: External endpoint implemented; managed Collector design accepted
+Status: External endpoint and first managed lifecycle implemented; qualification open
 
 Related: [REQ-014](requirements.md), [ADR-0014](adr/0014-observability-and-opentelemetry.md), [ADR-0023](adr/0023-managed-opentelemetry-collector-deployment.md), [OpenTelemetry Collector](https://github.com/open-telemetry/opentelemetry-collector)
 
@@ -74,6 +74,8 @@ process and configuration surface. The accepted recommendation is documented
 in [ADR-0023](adr/0023-managed-opentelemetry-collector-deployment.md): use an
 external Collector by default and make setup-dedicated native Collector
 management the first managed mode. Host-shared management remains deferred.
+The lifecycle implementation is covered by QS-022; exporter-specific
+configuration, resource limits and TLS/secret rotation remain separate work.
 
 The optional `observability.inject-endpoint` setting can pass the configured
 endpoint to the application as `OTEL_EXPORTER_OTLP_ENDPOINT`; explicit manifest
