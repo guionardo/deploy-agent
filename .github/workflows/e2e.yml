@@ -165,7 +165,17 @@ jobs:
             sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' "$root/metadata.txt"
             printf '</code></pre>'
           } > "$root/report.html"
-          cat "$root/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish qualification summary
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/deploy-agent-example-run"
+          if test -s "$root/report.md"; then
+            tee -a "$GITHUB_STEP_SUMMARY" < "$root/report.md"
+          else
+            printf '# Deploy Agent E2E report\n\nReport generation failed; inspect the raw evidence artifact.\n' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload lifecycle evidence
         if: always()
         uses: actions/upload-artifact@v7.0.2
