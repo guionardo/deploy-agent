@@ -28,7 +28,7 @@ const (
 )
 
 type Config struct {
-	Mode         string
+	Sinks        []string
 	Endpoint     string
 	MaxBodyBytes int
 }
@@ -36,7 +36,8 @@ type Config struct {
 type Endpoint struct {
 	server      *http.Server
 	listener    net.Listener
-	mode        string
+	console     bool
+	external    bool
 	externalURL string
 	maxBody     int64
 	client      *http.Client
@@ -45,11 +46,28 @@ type Endpoint struct {
 }
 
 func Start(config Config, output io.Writer) (*Endpoint, error) {
-	if config.Mode != ModeConsole && config.Mode != ModeExternal {
-		return nil, errors.New("otlp: unsupported mode")
+	if len(config.Sinks) == 0 {
+		return nil, errors.New("otlp: at least one sink is required")
 	}
-	if config.Mode == ModeExternal && strings.TrimSpace(config.Endpoint) == "" {
+	seen := make(map[string]struct{}, len(config.Sinks))
+	console := false
+	external := false
+	for _, sink := range config.Sinks {
+		if sink != ModeConsole && sink != ModeExternal {
+			return nil, errors.New("otlp: unsupported sink")
+		}
+		if _, exists := seen[sink]; exists {
+			return nil, errors.New("otlp: duplicate sink")
+		}
+		seen[sink] = struct{}{}
+		console = console || sink == ModeConsole
+		external = external || sink == ModeExternal
+	}
+	if external && strings.TrimSpace(config.Endpoint) == "" {
 		return nil, errors.New("otlp: external mode requires an endpoint")
+	}
+	if !external && strings.TrimSpace(config.Endpoint) != "" {
+		return nil, errors.New("otlp: endpoint requires the external sink")
 	}
 	if config.MaxBodyBytes < 1 {
 		return nil, errors.New("otlp: max body size must be positive")
@@ -59,7 +77,8 @@ func Start(config Config, output io.Writer) (*Endpoint, error) {
 		return nil, fmt.Errorf("otlp: listen: %w", err)
 	}
 	endpoint := &Endpoint{
-		mode:        config.Mode,
+		console:     console,
+		external:    external,
 		externalURL: strings.TrimRight(config.Endpoint, "/"),
 		maxBody:     int64(config.MaxBodyBytes),
 		client:      &http.Client{Timeout: 2 * time.Second},
@@ -100,20 +119,23 @@ func (e *Endpoint) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 		writer.WriteHeader(http.StatusRequestEntityTooLarge)
 		return
 	}
-	if e.mode == ModeExternal {
+	if e.console {
+		value, err := decode(request.URL.Path, request.Header.Get("Content-Type"), body)
+		if err == nil {
+			e.outputMu.Lock()
+			if e.output != nil {
+				_, _ = fmt.Fprintf(e.output, "OTEL_CONSOLE_EXPORT path=%s payload=%s\n", request.URL.Path, value)
+			}
+			e.outputMu.Unlock()
+		} else if !e.external {
+			writer.WriteHeader(http.StatusBadRequest)
+			return
+		}
+	}
+	if e.external {
 		e.forward(writer, request, body)
 		return
 	}
-	value, err := decode(request.URL.Path, request.Header.Get("Content-Type"), body)
-	if err != nil {
-		writer.WriteHeader(http.StatusBadRequest)
-		return
-	}
-	e.outputMu.Lock()
-	if e.output != nil {
-		_, _ = fmt.Fprintf(e.output, "OTEL_CONSOLE_EXPORT path=%s payload=%s\n", request.URL.Path, value)
-	}
-	e.outputMu.Unlock()
 	writer.WriteHeader(http.StatusOK)
 }
 

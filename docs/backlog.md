@@ -75,7 +75,8 @@ does not require an OpenTelemetry SDK in every runtime provider.
 
 The embedded endpoint model is implemented for application telemetry through
 `[observability.otlp]`: `console` prints sanitized OTLP output to the agent log,
-while `external` forwards to a configured Collector. The external endpoint
+`external` forwards to a configured Collector, and both sinks can be selected
+for fan-out. The external endpoint
 model is also implemented for sanitized lifecycle logs through
 the optional setup-local `[observability].endpoint` setting. A managed Collector
 should be added only when its operational benefits justify the additional
@@ -99,7 +100,6 @@ remains separate.
 - How endpoint authentication, TLS, tenant routing, and secret rotation are configured.
 - Whether agent events use OTLP logs, traces, metrics, or a dedicated event schema.
 - Queue and retry bounds when the observability suite is unavailable.
-- Whether fan-out to external and console sinks is needed.
 - The custom distribution build and reproducibility policy, if needed.
 
 The host-shared model, strict telemetry gating, and a bundled runtime are

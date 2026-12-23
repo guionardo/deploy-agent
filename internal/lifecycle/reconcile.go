@@ -114,7 +114,7 @@ func New(setupPath string) (*Manager, error) {
 	}
 	if setup.Observability.OTLP != nil {
 		endpoint, endpointErr := localotlp.Start(localotlp.Config{
-			Mode:         setup.Observability.OTLP.Mode,
+			Sinks:        setup.Observability.OTLP.Sinks,
 			Endpoint:     setup.Observability.OTLP.Endpoint,
 			MaxBodyBytes: setup.Observability.OTLP.MaxBodyBytes,
 		}, os.Stdout)
