@@ -31,6 +31,7 @@ func TestStartAndStop(t *testing.T) {
 		Environment: []string{"DEPLOY_AGENT_PROCESS_HELPER=1"},
 	})
 	require.NoError(t, err)
+	require.Positive(t, instance.PID())
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	require.NoError(t, instance.Stop(ctx))

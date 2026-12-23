@@ -18,6 +18,15 @@ The endpoint uses an OS-assigned port and is injected into the application when
 `observability.inject-endpoint = true`. It accepts JSON and protobuf payloads,
 limits request size, and is disabled when the section is absent.
 
+The optional `[observability.resources]` section enables process resource
+metrics for the active application. It requires `[observability.otlp]` and
+publishes CPU percentage, resident memory, memory percentage, uptime, and the
+automatic restart count through the same configured sinks. Sampling defaults to
+10 seconds; `interval-ms` must be at least 100. Metrics stop when the process
+exits or the agent shuts down. Process identifiers are used only as metric
+attributes and command lines, environment values, and secrets are never
+collected.
+
 The optional `[observability.console-collector]` section enables a second
 setup-dedicated Collector for debug and workflow evidence. Its command must be
 SHA-256 pinned, its OTLP and readiness URLs must be loopback, and its stdout and

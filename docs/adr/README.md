@@ -38,3 +38,4 @@ Implementation must read relevant ADRs first. This foundation establishes one AD
 | [0023](0023-managed-opentelemetry-collector-deployment.md) | Managed OpenTelemetry Collector deployment | Accepted |
 | [0024](0024-console-opentelemetry-collector.md) | Console OpenTelemetry Collector for debug evidence | Accepted |
 | [0025](0025-local-otlp-endpoint-sinks.md) | Local OTLP endpoint with selectable sinks | Accepted |
+| [0026](0026-application-process-resource-metrics.md) | Application process resource metrics | Accepted |

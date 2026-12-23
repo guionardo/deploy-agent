@@ -27,6 +27,7 @@ import (
 	"github.com/guionardo/deploy-agent/internal/process"
 	"github.com/guionardo/deploy-agent/internal/proxy"
 	runtimeprovider "github.com/guionardo/deploy-agent/internal/runtime"
+	"github.com/guionardo/go/processmetrics"
 )
 
 const (
@@ -66,9 +67,11 @@ type Manager struct {
 	state            persistedState
 	proxy            *proxy.Proxy
 	publishers       []*observability.Publisher
+	resourceMetrics  *observability.ResourceMetrics
 	localOTLP        *localotlp.Endpoint
 	collector        *collector.Supervisor
 	consoleCollector *collector.Supervisor
+	restartCount     int
 }
 
 // AttachProxy makes successful reconciliations switch traffic to the ready
@@ -123,6 +126,14 @@ func New(setupPath string) (*Manager, error) {
 		}
 		manager.localOTLP = endpoint
 	}
+	if setup.Observability.Resources != nil && manager.localOTLP != nil {
+		resourceMetrics, metricsErr := observability.NewResourceMetrics(manager.localOTLP.URL())
+		if metricsErr != nil {
+			_ = manager.localOTLP.Close(context.Background())
+			return nil, metricsErr
+		}
+		manager.resourceMetrics = resourceMetrics
+	}
 	endpoints := []string{setup.Observability.Endpoint}
 	if setup.Observability.Collector != nil {
 		endpoints = append(endpoints, collectorLogsEndpoint(setup.Observability.Collector.Endpoint))
@@ -141,6 +152,9 @@ func New(setupPath string) (*Manager, error) {
 		seenEndpoints[endpoint] = struct{}{}
 		publisher, publisherErr := observability.New(endpoint)
 		if publisherErr != nil {
+			if manager.resourceMetrics != nil {
+				_ = manager.resourceMetrics.Shutdown(context.Background())
+			}
 			if manager.localOTLP != nil {
 				_ = manager.localOTLP.Close(context.Background())
 			}
@@ -149,6 +163,9 @@ func New(setupPath string) (*Manager, error) {
 		manager.publishers = append(manager.publishers, publisher)
 	}
 	if err := manager.loadState(); err != nil {
+		if manager.resourceMetrics != nil {
+			_ = manager.resourceMetrics.Shutdown(context.Background())
+		}
 		if manager.localOTLP != nil {
 			_ = manager.localOTLP.Close(context.Background())
 		}
@@ -166,6 +183,10 @@ func collectorLogsEndpoint(endpoint string) string {
 
 // Close flushes optional observability events without affecting lifecycle state.
 func (m *Manager) Close(ctx context.Context) error {
+	if m.resourceMetrics != nil {
+		_ = m.resourceMetrics.Shutdown(ctx)
+		m.resourceMetrics = nil
+	}
 	if m.localOTLP != nil {
 		_ = m.localOTLP.Close(ctx)
 		m.localOTLP = nil
@@ -291,7 +312,44 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 		}
 	}
 	m.current = candidate
-	return m.transition(StateActive, "process_active", revision)
+	if err := m.transition(StateActive, "process_active", revision); err != nil {
+		return err
+	}
+	m.startResourceMetrics(ctx, candidate, setup)
+	return nil
+}
+
+func (m *Manager) startResourceMetrics(ctx context.Context, instance *process.Instance, setup config.Setup) {
+	if m.resourceMetrics == nil || setup.Observability.Resources == nil {
+		return
+	}
+	sampler, err := processmetrics.New(int32(instance.PID()), setup.Observability.Resources.Interval)
+	if err != nil {
+		_ = m.recordEventOutcome("resource_metrics_start_failed", m.state.Revision, "failure")
+		return
+	}
+	interval := setup.Observability.Resources.Interval
+	restartCount := m.restartCount
+	resourceMetrics := m.resourceMetrics
+	started := time.Now()
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-instance.Done():
+				return
+			case <-ticker.C:
+				sample, sampleErr := sampler.Sample(ctx)
+				if sampleErr != nil {
+					return
+				}
+				resourceMetrics.Record(ctx, sample, setup.Name, time.Since(started), restartCount)
+			}
+		}
+	}()
 }
 
 func proxyTarget(healthURL string) (*url.URL, error) {
@@ -397,6 +455,7 @@ func (m *Manager) Monitor(ctx context.Context, manifestPath, setupPath string, b
 			_ = current.Wait()
 			m.mu.Lock()
 			m.current = nil
+			m.restartCount++
 			m.operation = newOperationID()
 			_ = m.transition(StateFailed, "process_crashed", m.state.Revision)
 			m.mu.Unlock()

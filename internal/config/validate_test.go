@@ -276,6 +276,29 @@ func TestLoadSetupLocalOTLPConsoleEndpoint(t *testing.T) {
 	require.Equal(t, &OTLPConfig{Sinks: []string{"console"}, MaxBodyBytes: 1 << 20}, loaded.Observability.OTLP)
 }
 
+func TestLoadSetupResourceMetricsDefaultsAndRequiresOTLP(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[setup]\nname='demo'\n[observability.resources]\nenabled=true\n[observability.otlp]\nmode='console'\n"), 0600))
+
+	loaded, err := LoadSetupConfig(path)
+	require.NoError(t, err)
+	require.Equal(t, &ResourceMetricsConfig{Enabled: true, Interval: 10 * time.Second}, loaded.Observability.Resources)
+
+	withoutOTLP := filepath.Join(dir, "without-otlp.toml")
+	require.NoError(t, os.WriteFile(withoutOTLP, []byte("schema-version=1\n[setup]\nname='demo'\n[observability.resources]\nenabled=true\n"), 0600))
+	_, err = LoadSetupConfig(withoutOTLP)
+	require.ErrorContains(t, err, "requires observability.otlp")
+}
+
+func TestLoadSetupResourceMetricsRejectsShortInterval(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[setup]\nname='demo'\n[observability.resources]\nenabled=true\ninterval-ms=99\n[observability.otlp]\nmode='console'\n"), 0600))
+
+	_, err := LoadSetupConfig(path)
+	require.ErrorContains(t, err, "interval-ms must be at least 100")
+}
+
 func TestLoadSetupLocalOTLPFanout(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "setup.toml")

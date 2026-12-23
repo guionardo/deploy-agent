@@ -119,6 +119,10 @@ type installation struct {
 			Endpoint     string
 			MaxBodyBytes int `toml:"max-body-bytes"`
 		} `toml:"otlp"`
+		Resources *struct {
+			Enabled    bool
+			IntervalMS int `toml:"interval-ms"`
+		} `toml:"resources"`
 		Collector *struct {
 			Command     []string
 			SHA256      string
@@ -186,6 +190,7 @@ type Observability struct {
 	Endpoint         string
 	InjectEndpoint   bool
 	OTLP             *OTLPConfig
+	Resources        *ResourceMetricsConfig
 	Collector        *CollectorConfig
 	ConsoleCollector *CollectorConfig
 }
@@ -195,6 +200,12 @@ type OTLPConfig struct {
 	Sinks        []string
 	Endpoint     string
 	MaxBodyBytes int
+}
+
+// ResourceMetricsConfig controls process resource metrics for the active application.
+type ResourceMetricsConfig struct {
+	Enabled  bool
+	Interval time.Duration
 }
 
 // CollectorConfig selects an optional setup-dedicated Collector process.
@@ -453,6 +464,10 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	if err != nil {
 		return Setup{}, err
 	}
+	resourceMetrics, err := validateResourceMetrics(local.Observability.Resources, otlpConfig)
+	if err != nil {
+		return Setup{}, err
+	}
 	collector, err := validateCollector(local.Observability.Collector, "collector")
 	if err != nil {
 		return Setup{}, err
@@ -475,6 +490,7 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 			Endpoint:         strings.TrimSpace(local.Observability.Endpoint),
 			InjectEndpoint:   local.Observability.InjectEndpoint,
 			OTLP:             otlpConfig,
+			Resources:        resourceMetrics,
 			Collector:        collector,
 			ConsoleCollector: consoleCollector,
 		},
@@ -609,6 +625,26 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	}
 	setup.SourceSHA256 = hex.EncodeToString(digest)
 	return setup, nil
+}
+
+func validateResourceMetrics(value *struct {
+	Enabled    bool
+	IntervalMS int `toml:"interval-ms"`
+}, otlpConfig *OTLPConfig) (*ResourceMetricsConfig, error) {
+	if value == nil || !value.Enabled {
+		return nil, nil
+	}
+	if otlpConfig == nil {
+		return nil, errors.New("setup: observability.resources requires observability.otlp")
+	}
+	interval := value.IntervalMS
+	if interval == 0 {
+		interval = 10000
+	}
+	if interval < 100 {
+		return nil, errors.New("setup: observability.resources.interval-ms must be at least 100")
+	}
+	return &ResourceMetricsConfig{Enabled: true, Interval: time.Duration(interval) * time.Millisecond}, nil
 }
 
 func validateOTLP(value *struct {
