@@ -266,6 +266,25 @@ func TestLoadSetupObservabilityEndpoint(t *testing.T) {
 	require.Equal(t, "http://127.0.0.1:4318/v1/logs", loaded.Observability.Endpoint)
 }
 
+func TestLoadSetupLocalOTLPConsoleEndpoint(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[setup]\nname='demo'\n[observability]\ninject-endpoint=true\n[observability.otlp]\nmode='console'\n"), 0600))
+
+	loaded, err := LoadSetupConfig(path)
+	require.NoError(t, err)
+	require.Equal(t, &OTLPConfig{Mode: "console", MaxBodyBytes: 1 << 20}, loaded.Observability.OTLP)
+}
+
+func TestLoadSetupLocalOTLPExternalEndpointRejectsRemoteHTTP(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[setup]\nname='demo'\n[observability.otlp]\nmode='external'\nendpoint='http://collector.example'\n"), 0600))
+
+	_, err := LoadSetupConfig(path)
+	require.ErrorContains(t, err, "must use HTTPS")
+}
+
 func TestLoadSetupObservabilityRejectsRemoteHTTP(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "setup.toml")

@@ -50,33 +50,6 @@ jobs:
           cp e2e-app/pyproject.toml "$root/release/pyproject.toml"
           cp e2e-app/uv.lock "$root/release/uv.lock"
           cp e2e-app/deploy-agent.toml "$root/release/deploy-agent.toml"
-          cat > "$root/console-collector.py" <<'PY'
-          from http.server import BaseHTTPRequestHandler, HTTPServer
-
-          class Collector(BaseHTTPRequestHandler):
-              def do_GET(self):
-                  if self.path == "/health":
-                      self.send_response(200)
-                      self.end_headers()
-                      self.wfile.write(b"ok")
-                      return
-                  self.send_error(404)
-
-              def do_POST(self):
-                  size = int(self.headers.get("Content-Length", "0"))
-                  payload = self.rfile.read(size)
-                  print(f"OTEL_CONSOLE_EXPORT content_type={self.headers.get('Content-Type', '')} bytes={len(payload)}", flush=True)
-                  if self.headers.get("Content-Type", "").startswith("application/json"):
-                      print(payload.decode("utf-8", "replace"), flush=True)
-                  self.send_response(200)
-                  self.end_headers()
-
-              def log_message(self, format, *args):
-                  return
-
-          HTTPServer(("127.0.0.1", 4319), Collector).serve_forever()
-          PY
-          collector_digest=$(sha256sum "$root/console-collector.py" | awk '{print $1}')
           (
             cd "$root/release"
             zip -X -q "$root/release.zip" main.py README.md pyproject.toml uv.lock deploy-agent.toml
@@ -94,11 +67,9 @@ jobs:
             '[observability]' \
             'inject-endpoint = true' \
             '' \
-            '[observability.console-collector]' \
-            "command = [\"python\", \"$root/console-collector.py\"]" \
-            "sha256 = \"$collector_digest\"" \
-            'endpoint = "http://127.0.0.1:4319"' \
-            'readiness = "http://127.0.0.1:4319/health"' > "$root/setup.toml"
+            '[observability.otlp]' \
+            'mode = "console"' \
+            'max-body-bytes = 1048576' > "$root/setup.toml"
           "$RUNNER_TEMP/deploy-agent" env set FASTAPI_OTEL_AUTO_CONFIGURE true \
             --setup "$root/setup.toml"
           "$RUNNER_TEMP/deploy-agent" env set OTEL_SERVICE_NAME deploy-agent-example \

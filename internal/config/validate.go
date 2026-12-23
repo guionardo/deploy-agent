@@ -113,7 +113,12 @@ type installation struct {
 	Observability struct {
 		Endpoint       string `toml:"endpoint"`
 		InjectEndpoint bool   `toml:"inject-endpoint"`
-		Collector      *struct {
+		OTLP           *struct {
+			Mode         string
+			Endpoint     string
+			MaxBodyBytes int `toml:"max-body-bytes"`
+		} `toml:"otlp"`
+		Collector *struct {
 			Command     []string
 			SHA256      string
 			Endpoint    string
@@ -179,8 +184,16 @@ type UpdateWindow struct {
 type Observability struct {
 	Endpoint         string
 	InjectEndpoint   bool
+	OTLP             *OTLPConfig
 	Collector        *CollectorConfig
 	ConsoleCollector *CollectorConfig
+}
+
+// OTLPConfig selects the optional local OTLP/HTTP endpoint.
+type OTLPConfig struct {
+	Mode         string
+	Endpoint     string
+	MaxBodyBytes int
 }
 
 // CollectorConfig selects an optional setup-dedicated Collector process.
@@ -432,8 +445,12 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 			return Setup{}, errors.New("setup: observability.endpoint must use HTTPS unless it targets loopback")
 		}
 	}
-	if local.Observability.InjectEndpoint && strings.TrimSpace(local.Observability.Endpoint) == "" && local.Observability.Collector == nil && local.Observability.ConsoleCollector == nil {
+	if local.Observability.InjectEndpoint && strings.TrimSpace(local.Observability.Endpoint) == "" && local.Observability.OTLP == nil && local.Observability.Collector == nil && local.Observability.ConsoleCollector == nil {
 		return Setup{}, errors.New("setup: observability.inject-endpoint requires an observability endpoint or Collector")
+	}
+	otlpConfig, err := validateOTLP(local.Observability.OTLP)
+	if err != nil {
+		return Setup{}, err
 	}
 	collector, err := validateCollector(local.Observability.Collector, "collector")
 	if err != nil {
@@ -456,6 +473,7 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 		Observability: Observability{
 			Endpoint:         strings.TrimSpace(local.Observability.Endpoint),
 			InjectEndpoint:   local.Observability.InjectEndpoint,
+			OTLP:             otlpConfig,
 			Collector:        collector,
 			ConsoleCollector: consoleCollector,
 		},
@@ -590,6 +608,43 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	}
 	setup.SourceSHA256 = hex.EncodeToString(digest)
 	return setup, nil
+}
+
+func validateOTLP(value *struct {
+	Mode         string
+	Endpoint     string
+	MaxBodyBytes int `toml:"max-body-bytes"`
+}) (*OTLPConfig, error) {
+	if value == nil {
+		return nil, nil
+	}
+	mode := strings.ToLower(strings.TrimSpace(value.Mode))
+	if mode != "console" && mode != "external" {
+		return nil, errors.New("setup: observability.otlp.mode must be console or external")
+	}
+	endpoint := strings.TrimSpace(value.Endpoint)
+	if mode == "external" {
+		parsed, err := url.Parse(endpoint)
+		if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+			return nil, errors.New("setup: observability.otlp.endpoint must be an absolute HTTP(S) URL without credentials or fragments")
+		}
+		if parsed.Path != "" && parsed.Path != "/" {
+			return nil, errors.New("setup: observability.otlp.endpoint must be a collector base URL")
+		}
+		if parsed.Scheme == "http" && !loopbackHost(parsed.Hostname()) {
+			return nil, errors.New("setup: observability.otlp.endpoint must use HTTPS unless it targets loopback")
+		}
+	} else if endpoint != "" {
+		return nil, errors.New("setup: observability.otlp.endpoint is only valid in external mode")
+	}
+	maxBodyBytes := value.MaxBodyBytes
+	if maxBodyBytes == 0 {
+		maxBodyBytes = 1 << 20
+	}
+	if maxBodyBytes < 1 {
+		return nil, errors.New("setup: observability.otlp.max-body-bytes must be positive")
+	}
+	return &OTLPConfig{Mode: mode, Endpoint: strings.TrimRight(endpoint, "/"), MaxBodyBytes: maxBodyBytes}, nil
 }
 
 func validateCollector(value *struct {

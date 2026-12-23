@@ -87,6 +87,12 @@ endpoint = "http://127.0.0.1:4318/v1/logs"
 # Set true to inject the endpoint into the application environment.
 # inject-endpoint = true
 
+# Optional embedded OTLP endpoint. Choose "console" or "external".
+# [observability.otlp]
+# mode = "console"
+# max-body-bytes = 1048576
+# endpoint = "https://collector.example.test" # required for mode = "external"
+
 # Optional setup-dedicated Collector. The executable must match the digest.
 # [observability.collector]
 # command = ["otelcol", "--config", "collector.yaml"]

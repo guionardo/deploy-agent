@@ -48,6 +48,16 @@ func TestInjectObservabilityConsoleCollectorEndpointWhenNoExternalEndpoint(t *te
 	require.Equal(t, "http://127.0.0.1:4319", resolved[otelEndpointEnvironment])
 }
 
+func TestInjectObservabilityLocalEndpoint(t *testing.T) {
+	setup := config.Setup{Observability: config.Observability{
+		InjectEndpoint: true,
+		OTLP:           &config.OTLPConfig{Mode: "console"},
+	}}
+	resolved := map[string]string{}
+	injectObservabilityEndpointAt(resolved, nil, setup, "http://127.0.0.1:43210")
+	require.Equal(t, "http://127.0.0.1:43210", resolved[otelEndpointEnvironment])
+}
+
 func TestCollectorLogsEndpoint(t *testing.T) {
 	require.Equal(t, "http://127.0.0.1:4318/v1/logs", collectorLogsEndpoint("http://127.0.0.1:4318"))
 	require.Equal(t, "http://127.0.0.1:4318/v1/logs", collectorLogsEndpoint("http://127.0.0.1:4318/v1/logs"))
