@@ -17,6 +17,11 @@ By default, `validate` reads `deploy-agent.toml` and `setup.toml` from the worki
 For a guided deployment from a new setup through updates, rollback, SQLite
 recovery and observability, see the [user deployment guide](docs/user-deployment-guide.md).
 
+The smallest automated deployment example is the public
+[deploy-agent-e2e fixture](https://github.com/guionardo/deploy-agent-e2e). It
+serves `HELLO OK` from `/`, exposes `/health`, and is exercised by the
+end-to-end qualification workflow.
+
 ## Create a setup interactively
 
 On a local terminal, the setup wizard creates both configuration files and

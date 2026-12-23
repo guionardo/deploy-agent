@@ -192,6 +192,26 @@ readiness, lifecycle events and final process list. Do not copy Collector
 configuration secrets, exporter tokens, request bodies or response payloads
 into evidence.
 
+### QF-10 — minimal API end-to-end deployment
+
+Maps to QS-023.
+
+The automated workflow uses the public
+[`deploy-agent-e2e`](https://github.com/guionardo/deploy-agent-e2e) fixture. To
+repeat it locally, build the fixture, create a ZIP containing its binary and
+`deploy-agent.toml`, calculate the artifact SHA-256, and place that digest in a
+setup-local `[source]` section. Run `validate`, `reconcile --artifact`, and
+`prepare`; select the path printed by `release list`; then run `serve
+--release` with `--port 0` and a loopback proxy listener. Verify `GET /` returns
+`HELLO OK`, `GET /health` returns `OK`, and the setup-scoped `events.jsonl`
+contains `process_active`. Preserve the workflow log and the lifecycle
+directory as evidence. Stop the agent with an interrupt and verify the child
+process exits.
+
+The first automated qualification is Linux-only. Windows and macOS execution
+remain separate platform qualification work and must not be inferred from this
+workflow result.
+
 ## Completion checklist
 
 - [ ] Every scenario has a metadata file and outcome.
