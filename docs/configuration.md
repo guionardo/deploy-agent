@@ -9,6 +9,15 @@
 
 Update policy and maintenance-window fields are specified by [ADR-0022](adr/0022-update-authorization-and-maintenance-windows.md). They are validated and loaded for future authorization enforcement; the shared policy decision returns `manual`, `pending`, `authorized`, or `scheduled`, while discovery remains separate from installation.
 
+The optional `[observability.console-collector]` section enables a second
+setup-dedicated Collector for debug and workflow evidence. Its command must be
+SHA-256 pinned, its OTLP and readiness URLs must be loopback, and its stdout and
+stderr are forwarded to the deploy-agent console. Lifecycle events are sent to
+each distinct configured destination. An external `[observability].endpoint`
+remains authoritative for application endpoint injection when multiple modes
+are configured; the console Collector is the fallback only when no external or
+regular managed Collector endpoint exists.
+
 Schema versions describe format compatibility. Each file can change independently without a schema bump. Tracking applied revisions belongs to reconciliation. Parser diagnostics omit input excerpts to avoid disclosing values.
 
 ## Local artifact
@@ -134,6 +143,16 @@ endpoint = "http://127.0.0.1:4318/v1/logs"
 # sha256 = "<64-character-hex-digest>"
 # endpoint = "http://127.0.0.1:4318"
 # readiness = "http://127.0.0.1:13133/"
+# max-restarts = 2
+# backoff-ms = 100
+
+# Optional console/debug Collector. Its stdout and stderr are forwarded to the
+# deploy-agent console and are suitable for CI evidence.
+# [observability.console-collector]
+# command = ["otelcol", "--config", "collector-console.yaml"]
+# sha256 = "<64-character-hex-digest>"
+# endpoint = "http://127.0.0.1:4319"
+# readiness = "http://127.0.0.1:13134/"
 # max-restarts = 2
 # backoff-ms = 100
 ```

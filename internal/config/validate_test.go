@@ -87,6 +87,23 @@ func TestLoadSetupCollectorRejectsRemoteEndpoint(t *testing.T) {
 	require.ErrorContains(t, err, "collector.endpoint must be an HTTP loopback URL")
 }
 
+func TestLoadSetupConsoleCollectorConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "setup.toml")
+	setup := "schema-version=1\n[setup]\nname='demo'\n[observability.console-collector]\ncommand=['otelcol','--config','console.yaml']\nsha256='" + strings.Repeat("b", 64) + "'\nendpoint='http://127.0.0.1:4319'\nreadiness='http://127.0.0.1:13134/'\n"
+	require.NoError(t, os.WriteFile(path, []byte(setup), 0600))
+
+	loaded, err := LoadSetupConfig(path)
+	require.NoError(t, err)
+	require.Equal(t, &CollectorConfig{
+		Command:     []string{"otelcol", "--config", "console.yaml"},
+		SHA256:      strings.Repeat("b", 64),
+		Endpoint:    "http://127.0.0.1:4319",
+		Readiness:   "http://127.0.0.1:13134/",
+		MaxRestarts: 2,
+		Backoff:     100 * time.Millisecond,
+	}, loaded.Observability.ConsoleCollector)
+}
+
 func TestLoadSetupRejectsAbsoluteDataPath(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "setup.toml")
 	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[setup]\nname='demo'\n[data]\npath='/var/lib/app.db'\n"), 0600))
