@@ -1,0 +1,100 @@
+name: End-to-end qualification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "cmd/**"
+      - "internal/**"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/e2e.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-agent-e2e:
+    name: Deploy minimal API through the agent
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: guionardo/deploy-agent-e2e
+          path: e2e-app
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Build the agent and fixture
+        run: |
+          set -euo pipefail
+          go build -o "$RUNNER_TEMP/deploy-agent" ./cmd/deploy-agent
+          (
+            cd e2e-app
+            go build -o "$RUNNER_TEMP/deploy-agent-e2e" .
+          )
+      - name: Run deployment and monitoring qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/deploy-agent-e2e-run"
+          mkdir -p "$root/release"
+          cp "$RUNNER_TEMP/deploy-agent-e2e" "$root/release/deploy-agent-e2e"
+          cp e2e-app/deploy-agent.toml "$root/release/deploy-agent.toml"
+          chmod +x "$root/release/deploy-agent-e2e"
+          (
+            cd "$root/release"
+            zip -X -q "$root/release.zip" deploy-agent-e2e deploy-agent.toml
+          )
+          digest=$(sha256sum "$root/release.zip" | awk '{print $1}')
+          printf '%s\n' \
+            'schema-version = 1' \
+            '' \
+            '[setup]' \
+            'name = "e2e"' \
+            '' \
+            '[source]' \
+            "sha256 = \"$digest\"" > "$root/setup.toml"
+
+          "$RUNNER_TEMP/deploy-agent" validate \
+            --manifest "$root/release/deploy-agent.toml" \
+            --setup "$root/setup.toml"
+          "$RUNNER_TEMP/deploy-agent" reconcile \
+            --artifact "$root/release.zip" \
+            --setup "$root/setup.toml"
+          "$RUNNER_TEMP/deploy-agent" prepare --setup "$root/setup.toml"
+          release_dir=$("$RUNNER_TEMP/deploy-agent" release list \
+            --setup "$root/setup.toml" | awk 'NR == 1 {print $3}')
+          test -n "$release_dir"
+
+          "$RUNNER_TEMP/deploy-agent" serve \
+            --release "$release_dir" \
+            --setup "$root/setup.toml" \
+            --listen 127.0.0.1:18080 \
+            --port 0 > "$root/serve.log" 2>&1 &
+          agent_pid=$!
+          trap 'kill -INT "$agent_pid" 2>/dev/null || true; wait "$agent_pid" 2>/dev/null || true' EXIT
+
+          ready=false
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18080/health >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = true
+          test "$(curl --fail --silent http://127.0.0.1:18080/)" = "HELLO OK"
+          test "$(curl --fail --silent http://127.0.0.1:18080/health)" = "OK"
+          grep -q 'process_active' "$root/.deploy-agent/e2e/events.jsonl"
+      - name: Upload lifecycle evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: deploy-agent-e2e-evidence
+          path: ${{ runner.temp }}/deploy-agent-e2e-run
+          if-no-files-found: ignore
