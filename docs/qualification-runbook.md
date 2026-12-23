@@ -199,7 +199,7 @@ Maps to QS-023.
 The automated workflow uses the public
 [`deploy-agent-example`](https://github.com/guionardo/deploy-agent-example)
 FastAPI application. To repeat it locally, create a ZIP containing its
-`main.py`, `pyproject.toml`, `uv.lock`, and `deploy-agent.toml`, calculate the
+`main.py`, `README.md`, `pyproject.toml`, `uv.lock`, and `deploy-agent.toml`, calculate the
 artifact SHA-256, and place that digest in a setup-local `[source]` section.
 Run `validate`, `reconcile --artifact`, and `prepare`; select the path printed
 by `release list`; then run `serve --release` with `--port 0` and a loopback

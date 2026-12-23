@@ -46,12 +46,13 @@ jobs:
           root="$RUNNER_TEMP/deploy-agent-example-run"
           mkdir -p "$root/release"
           cp e2e-app/main.py "$root/release/main.py"
+          cp e2e-app/README.md "$root/release/README.md"
           cp e2e-app/pyproject.toml "$root/release/pyproject.toml"
           cp e2e-app/uv.lock "$root/release/uv.lock"
           cp e2e-app/deploy-agent.toml "$root/release/deploy-agent.toml"
           (
             cd "$root/release"
-            zip -X -q "$root/release.zip" main.py pyproject.toml uv.lock deploy-agent.toml
+            zip -X -q "$root/release.zip" main.py README.md pyproject.toml uv.lock deploy-agent.toml
           )
           digest=$(sha256sum "$root/release.zip" | awk '{print $1}')
           printf '%s\n' \
