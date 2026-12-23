@@ -93,6 +93,11 @@ endpoint = "http://127.0.0.1:4318/v1/logs"
 # max-body-bytes = 1048576
 # endpoint = "https://collector.example.test" # required when "external" is selected
 
+# Optional process resource metrics for the active application.
+# [observability.resources]
+# enabled = true
+# interval-ms = 10000
+
 # Optional setup-dedicated Collector. The executable must match the digest.
 # [observability.collector]
 # command = ["otelcol", "--config", "collector.yaml"]

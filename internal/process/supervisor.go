@@ -35,6 +35,14 @@ type Instance struct {
 	stop    sync.Once
 }
 
+// PID returns the operating-system process identifier.
+func (i *Instance) PID() int {
+	if i == nil || i.command == nil || i.command.Process == nil {
+		return 0
+	}
+	return i.command.Process.Pid
+}
+
 // Start launches the command without invoking a shell.
 func Start(spec Spec) (*Instance, error) {
 	if len(spec.Command) == 0 || strings.TrimSpace(spec.Command[0]) == "" {
