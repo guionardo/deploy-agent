@@ -24,3 +24,21 @@ func TestInjectObservabilityEndpoint(t *testing.T) {
 	injectObservabilityEndpoint(resolved, []string{otelEndpointEnvironment + "=https://cli.example.test"}, setup)
 	require.Empty(t, resolved)
 }
+
+func TestInjectObservabilityCollectorEndpoint(t *testing.T) {
+	setup := config.Setup{Observability: config.Observability{
+		Endpoint:       "https://collector.example.test/v1/logs",
+		InjectEndpoint: true,
+		Collector: &config.CollectorConfig{
+			Endpoint: "http://127.0.0.1:4318",
+		},
+	}}
+	resolved := map[string]string{}
+	injectObservabilityEndpoint(resolved, nil, setup)
+	require.Equal(t, "http://127.0.0.1:4318", resolved[otelEndpointEnvironment])
+}
+
+func TestCollectorLogsEndpoint(t *testing.T) {
+	require.Equal(t, "http://127.0.0.1:4318/v1/logs", collectorLogsEndpoint("http://127.0.0.1:4318"))
+	require.Equal(t, "http://127.0.0.1:4318/v1/logs", collectorLogsEndpoint("http://127.0.0.1:4318/v1/logs"))
+}

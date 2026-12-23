@@ -87,5 +87,14 @@ endpoint = "http://127.0.0.1:4318/v1/logs"
 # Set true to inject the endpoint into the application environment.
 # inject-endpoint = true
 
+# Optional setup-dedicated Collector. The executable must match the digest.
+# [observability.collector]
+# command = ["otelcol", "--config", "collector.yaml"]
+# sha256 = "<64-character-hex-digest>"
+# endpoint = "http://127.0.0.1:4318"
+# readiness = "http://127.0.0.1:13133/"
+# max-restarts = 2
+# backoff-ms = 100
+
 [dependencies.database]
 connection = "secret:DATABASE_URL"

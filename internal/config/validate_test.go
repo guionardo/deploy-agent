@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -58,6 +59,32 @@ func TestLoadSetupDataRecoveryDefaultsAndValidates(t *testing.T) {
 	loaded, err := LoadSetupConfig(path)
 	require.NoError(t, err)
 	require.Equal(t, DataConfig{Kind: "sqlite", Path: "data/app.db", RetainBackups: 3}, loaded.Data)
+}
+
+func TestLoadSetupCollectorConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "setup.toml")
+	setup := "schema-version=1\n[setup]\nname='demo'\n[observability]\ninject-endpoint=true\n[observability.collector]\ncommand=['otelcol','--config','collector.yaml']\nsha256='" + strings.Repeat("a", 64) + "'\nendpoint='http://127.0.0.1:4318'\nreadiness='http://127.0.0.1:13133/'\nmax-restarts=4\nbackoff-ms=250\n"
+	require.NoError(t, os.WriteFile(path, []byte(setup), 0600))
+
+	loaded, err := LoadSetupConfig(path)
+	require.NoError(t, err)
+	require.Equal(t, &CollectorConfig{
+		Command:     []string{"otelcol", "--config", "collector.yaml"},
+		SHA256:      strings.Repeat("a", 64),
+		Endpoint:    "http://127.0.0.1:4318",
+		Readiness:   "http://127.0.0.1:13133/",
+		MaxRestarts: 4,
+		Backoff:     250 * time.Millisecond,
+	}, loaded.Observability.Collector)
+}
+
+func TestLoadSetupCollectorRejectsRemoteEndpoint(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "setup.toml")
+	setup := "schema-version=1\n[setup]\nname='demo'\n[observability.collector]\ncommand=['otelcol']\nsha256='" + strings.Repeat("a", 64) + "'\nendpoint='https://collector.example.test'\nreadiness='http://127.0.0.1:13133/'\n"
+	require.NoError(t, os.WriteFile(path, []byte(setup), 0600))
+
+	_, err := LoadSetupConfig(path)
+	require.ErrorContains(t, err, "collector.endpoint must be an HTTP loopback URL")
 }
 
 func TestLoadSetupRejectsAbsoluteDataPath(t *testing.T) {

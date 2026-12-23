@@ -113,6 +113,14 @@ type installation struct {
 	Observability struct {
 		Endpoint       string `toml:"endpoint"`
 		InjectEndpoint bool   `toml:"inject-endpoint"`
+		Collector      *struct {
+			Command     []string
+			SHA256      string
+			Endpoint    string
+			Readiness   string
+			MaxRestarts int `toml:"max-restarts"`
+			BackoffMS   int `toml:"backoff-ms"`
+		}
 	}
 	Dependencies map[string]DependencyTarget
 }
@@ -163,6 +171,17 @@ type UpdateWindow struct {
 type Observability struct {
 	Endpoint       string
 	InjectEndpoint bool
+	Collector      *CollectorConfig
+}
+
+// CollectorConfig selects an optional setup-dedicated Collector process.
+type CollectorConfig struct {
+	Command     []string
+	SHA256      string
+	Endpoint    string
+	Readiness   string
+	MaxRestarts int
+	Backoff     time.Duration
 }
 
 // SecretStore selects the setup's encrypted secret-key provider.
@@ -404,8 +423,12 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 			return Setup{}, errors.New("setup: observability.endpoint must use HTTPS unless it targets loopback")
 		}
 	}
-	if local.Observability.InjectEndpoint && strings.TrimSpace(local.Observability.Endpoint) == "" {
+	if local.Observability.InjectEndpoint && strings.TrimSpace(local.Observability.Endpoint) == "" && local.Observability.Collector == nil {
 		return Setup{}, errors.New("setup: observability.inject-endpoint requires observability.endpoint")
+	}
+	collector, err := validateCollector(local.Observability.Collector)
+	if err != nil {
+		return Setup{}, err
 	}
 	setup := Setup{
 		Name:           local.Setup.Name,
@@ -420,6 +443,7 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 		Observability: Observability{
 			Endpoint:       strings.TrimSpace(local.Observability.Endpoint),
 			InjectEndpoint: local.Observability.InjectEndpoint,
+			Collector:      collector,
 		},
 	}
 	if setup.SecretStore.Provider == "" {
@@ -552,6 +576,69 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 	}
 	setup.SourceSHA256 = hex.EncodeToString(digest)
 	return setup, nil
+}
+
+func validateCollector(value *struct {
+	Command     []string
+	SHA256      string
+	Endpoint    string
+	Readiness   string
+	MaxRestarts int `toml:"max-restarts"`
+	BackoffMS   int `toml:"backoff-ms"`
+}) (*CollectorConfig, error) {
+	if value == nil {
+		return nil, nil
+	}
+	if len(value.Command) == 0 || strings.TrimSpace(value.Command[0]) == "" {
+		return nil, errors.New("setup: observability.collector.command requires an executable")
+	}
+	for _, arg := range value.Command {
+		if strings.ContainsRune(arg, 0) {
+			return nil, errors.New("setup: observability.collector.command contains a NUL byte")
+		}
+	}
+	digest, err := hex.DecodeString(strings.TrimSpace(value.SHA256))
+	if err != nil || len(digest) != sha256.Size {
+		return nil, errors.New("setup: observability.collector.sha256 requires 64 hexadecimal digits")
+	}
+	endpoint, err := validateLoopbackEndpoint(value.Endpoint, "observability.collector.endpoint")
+	if err != nil {
+		return nil, err
+	}
+	readiness, err := validateLoopbackEndpoint(value.Readiness, "observability.collector.readiness")
+	if err != nil {
+		return nil, err
+	}
+	maxRestarts := value.MaxRestarts
+	if maxRestarts == 0 {
+		maxRestarts = 2
+	}
+	if maxRestarts < 0 || maxRestarts > 10 {
+		return nil, errors.New("setup: observability.collector.max-restarts must be between 0 and 10")
+	}
+	backoff := value.BackoffMS
+	if backoff == 0 {
+		backoff = 100
+	}
+	if backoff < 0 || backoff > 60000 {
+		return nil, errors.New("setup: observability.collector.backoff-ms must be between 0 and 60000")
+	}
+	return &CollectorConfig{
+		Command:     append([]string{}, value.Command...),
+		SHA256:      hex.EncodeToString(digest),
+		Endpoint:    endpoint,
+		Readiness:   readiness,
+		MaxRestarts: maxRestarts,
+		Backoff:     time.Duration(backoff) * time.Millisecond,
+	}, nil
+}
+
+func validateLoopbackEndpoint(value, field string) (string, error) {
+	parsed, err := url.Parse(strings.TrimSpace(value))
+	if err != nil || parsed.Scheme != "http" || parsed.Host == "" || parsed.User != nil || !loopbackHost(parsed.Hostname()) {
+		return "", fmt.Errorf("setup: %s must be an HTTP loopback URL without credentials", field)
+	}
+	return parsed.String(), nil
 }
 
 func validateDataConfig(kind, path string, retain *int) (DataConfig, error) {
