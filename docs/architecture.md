@@ -3,6 +3,12 @@
 This document describes the current implementation baseline. Accepted product
 principles remain separated from proposed implementation choices in the ADRs.
 
+For task-oriented setup and operating procedures, see the [user deployment
+guide](user-deployment-guide.md).
+
+For task-oriented setup and operating procedures, see the [user deployment
+guide](user-deployment-guide.md).
+
 ```mermaid
 flowchart LR
   Source[Authorized release source] --> Pull[Pull and verify]

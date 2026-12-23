@@ -14,6 +14,12 @@ go run ./cmd/deploy-agent validate --manifest examples/deploy-agent.toml --setup
 
 By default, `validate` reads `deploy-agent.toml` and `setup.toml` from the working directory. Invalid input returns a nonzero exit status. See the [supported fields](docs/configuration.md#validation-scope).
 
+For a guided deployment from a new setup through updates, rollback, SQLite
+recovery and observability, see the [user deployment guide](docs/user-deployment-guide.md).
+
+For a guided deployment from a new setup through updates, rollback, SQLite
+recovery and observability, see the [user deployment guide](docs/user-deployment-guide.md).
+
 ## Create a setup interactively
 
 On a local terminal, the setup wizard creates both configuration files and
