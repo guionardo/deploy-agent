@@ -233,6 +233,20 @@ the Collector console output, deploy-agent log, lifecycle JSONL, process list
 and final release state. Confirm that no secret, token, request body or raw
 response appears in the evidence.
 
+### QF-12 — application resource metrics
+
+Maps to QS-026.
+
+Enable `[observability.resources]` with the embedded console sink and deploy a
+running application through the existing E2E workflow. Exercise a successful
+request and an application error, then wait for at least one metrics export.
+Verify that the console output contains the application CPU, resident-memory,
+and uptime metric names, and retain that filtered output as evidence.
+
+Stop the agent and verify that the application process and metrics sampler exit
+cleanly. Confirm that the evidence contains no command line, environment value,
+secret, request body, or raw response.
+
 ## Completion checklist
 
 - [ ] Every scenario has a metadata file and outcome.
