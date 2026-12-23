@@ -63,6 +63,10 @@ jobs:
             '' \
             '[source]' \
             "sha256 = \"$digest\"" > "$root/setup.toml"
+          "$RUNNER_TEMP/deploy-agent" env set FASTAPI_OTEL_AUTO_CONFIGURE true \
+            --setup "$root/setup.toml"
+          "$RUNNER_TEMP/deploy-agent" env set OTEL_SERVICE_NAME deploy-agent-example \
+            --setup "$root/setup.toml"
 
           "$RUNNER_TEMP/deploy-agent" validate \
             --manifest "$root/release/deploy-agent.toml" \
