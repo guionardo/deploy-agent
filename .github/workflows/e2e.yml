@@ -23,32 +23,63 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v7.0.1
         with:
-          repository: guionardo/deploy-agent-e2e
+          repository: guionardo/deploy-agent-example
           path: e2e-app
           persist-credentials: false
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
-      - name: Build the agent and fixture
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.8.17"
+      - name: Build the agent
         run: |
           set -euo pipefail
           go build -o "$RUNNER_TEMP/deploy-agent" ./cmd/deploy-agent
-          (
-            cd e2e-app
-            go build -o "$RUNNER_TEMP/deploy-agent-e2e" .
-          )
       - name: Run deployment and monitoring qualification
         shell: bash
         run: |
           set -euo pipefail
-          root="$RUNNER_TEMP/deploy-agent-e2e-run"
+          root="$RUNNER_TEMP/deploy-agent-example-run"
           mkdir -p "$root/release"
-          cp "$RUNNER_TEMP/deploy-agent-e2e" "$root/release/deploy-agent-e2e"
+          cp e2e-app/main.py "$root/release/main.py"
+          cp e2e-app/README.md "$root/release/README.md"
+          cp e2e-app/pyproject.toml "$root/release/pyproject.toml"
+          cp e2e-app/uv.lock "$root/release/uv.lock"
           cp e2e-app/deploy-agent.toml "$root/release/deploy-agent.toml"
-          chmod +x "$root/release/deploy-agent-e2e"
+          cat > "$root/console-collector.py" <<'PY'
+          from http.server import BaseHTTPRequestHandler, HTTPServer
+
+          class Collector(BaseHTTPRequestHandler):
+              def do_GET(self):
+                  if self.path == "/health":
+                      self.send_response(200)
+                      self.end_headers()
+                      self.wfile.write(b"ok")
+                      return
+                  self.send_error(404)
+
+              def do_POST(self):
+                  size = int(self.headers.get("Content-Length", "0"))
+                  payload = self.rfile.read(size)
+                  print(f"OTEL_CONSOLE_EXPORT content_type={self.headers.get('Content-Type', '')} bytes={len(payload)}", flush=True)
+                  if self.headers.get("Content-Type", "").startswith("application/json"):
+                      print(payload.decode("utf-8", "replace"), flush=True)
+                  self.send_response(200)
+                  self.end_headers()
+
+              def log_message(self, format, *args):
+                  return
+
+          HTTPServer(("127.0.0.1", 4319), Collector).serve_forever()
+          PY
+          collector_digest=$(sha256sum "$root/console-collector.py" | awk '{print $1}')
           (
             cd "$root/release"
-            zip -X -q "$root/release.zip" deploy-agent-e2e deploy-agent.toml
+            zip -X -q "$root/release.zip" main.py README.md pyproject.toml uv.lock deploy-agent.toml
           )
           digest=$(sha256sum "$root/release.zip" | awk '{print $1}')
           printf '%s\n' \
@@ -58,7 +89,22 @@ jobs:
             'name = "e2e"' \
             '' \
             '[source]' \
-            "sha256 = \"$digest\"" > "$root/setup.toml"
+            "sha256 = \"$digest\"" \
+            '' \
+            '[observability]' \
+            'inject-endpoint = true' \
+            '' \
+            '[observability.console-collector]' \
+            "command = [\"python\", \"$root/console-collector.py\"]" \
+            "sha256 = \"$collector_digest\"" \
+            'endpoint = "http://127.0.0.1:4319"' \
+            'readiness = "http://127.0.0.1:4319/health"' > "$root/setup.toml"
+          "$RUNNER_TEMP/deploy-agent" env set FASTAPI_OTEL_AUTO_CONFIGURE true \
+            --setup "$root/setup.toml"
+          "$RUNNER_TEMP/deploy-agent" env set OTEL_SERVICE_NAME deploy-agent-example \
+            --setup "$root/setup.toml"
+          "$RUNNER_TEMP/deploy-agent" env set OTEL_EXPORTER_OTLP_PROTOCOL http/json \
+            --setup "$root/setup.toml"
 
           "$RUNNER_TEMP/deploy-agent" validate \
             --manifest "$root/release/deploy-agent.toml" \
@@ -70,17 +116,27 @@ jobs:
           release_dir=$("$RUNNER_TEMP/deploy-agent" release list \
             --setup "$root/setup.toml" | awk 'NR == 1 {print $3}')
           test -n "$release_dir"
+          (
+            cd "$release_dir"
+            uv run --locked python -c 'import main'
+          )
 
           "$RUNNER_TEMP/deploy-agent" serve \
             --release "$release_dir" \
             --setup "$root/setup.toml" \
             --listen 127.0.0.1:18080 \
-            --port 0 > "$root/serve.log" 2>&1 &
+            --port 0 > >(tee "$root/serve.log") 2>&1 &
           agent_pid=$!
-          trap 'kill -INT "$agent_pid" 2>/dev/null || true; wait "$agent_pid" 2>/dev/null || true' EXIT
+          collect_evidence() {
+            kill -INT "$agent_pid" 2>/dev/null || true
+            wait "$agent_pid" 2>/dev/null || true
+            cp "$release_dir/service.log" "$root/service.log" 2>/dev/null || true
+            ps -ef > "$root/processes-after-stop.txt" || true
+          }
+          trap collect_evidence EXIT
 
           ready=false
-          for attempt in $(seq 1 30); do
+          for attempt in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:18080/health >/dev/null; then
               ready=true
               break
@@ -88,13 +144,86 @@ jobs:
             sleep 1
           done
           test "$ready" = true
-          test "$(curl --fail --silent http://127.0.0.1:18080/)" = "HELLO OK"
-          test "$(curl --fail --silent http://127.0.0.1:18080/health)" = "OK"
+          curl --fail --silent http://127.0.0.1:18080/ > "$root/root-response.json"
+          curl --fail --silent http://127.0.0.1:18080/health \
+            --output "$root/health-response.json" \
+            --write-out '%{http_code}' > "$root/health-status.txt"
+          test "$(tr -d '\n' < "$root/root-response.json")" = '{"message":"Hello World"}'
+          test "$(cat "$root/health-status.txt")" = 200
           grep -q 'process_active' "$root/.deploy-agent/e2e/events.jsonl"
+          ps -ef > "$root/processes-while-running.txt"
+      - name: Generate qualification report
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/deploy-agent-example-run"
+          mkdir -p "$root"
+          app_revision=$(git -C e2e-app rev-parse HEAD 2>/dev/null || printf 'unavailable')
+          root_result=FAIL
+          health_result=FAIL
+          lifecycle_result=FAIL
+          service_log_result=FAIL
+          otel_console_result=FAIL
+          if grep -qxF '{"message":"Hello World"}' "$root/root-response.json" 2>/dev/null; then root_result=PASS; fi
+          if test "$(cat "$root/health-status.txt" 2>/dev/null || true)" = 200; then health_result=PASS; fi
+          if grep -q 'process_active' "$root/.deploy-agent/e2e/events.jsonl" 2>/dev/null; then lifecycle_result=PASS; fi
+          if test -s "$root/service.log"; then service_log_result=PASS; fi
+          if grep -q 'OTEL_CONSOLE_EXPORT' "$root/serve.log" 2>/dev/null; then otel_console_result=PASS; fi
+          {
+            printf 'runner_os=%s\n' "$RUNNER_OS"
+            printf 'workflow_run=%s\n' "$GITHUB_RUN_ID"
+            printf 'deploy_agent_commit=%s\n' "$GITHUB_SHA"
+            printf 'application_commit=%s\n' "$app_revision"
+            printf 'generated_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > "$root/metadata.txt"
+          {
+            printf '# Deploy Agent E2E report\n\n'
+            printf '| Check | Result | Evidence |\n|---|---|---|\n'
+            printf '| Application response (`/`) | **%s** | [root-response.json](root-response.json) |\n' "$root_result"
+            printf '| Readiness (`/health`) | **%s** | [health-response.json](health-response.json), [health-status.txt](health-status.txt) |\n' "$health_result"
+            printf '| Lifecycle activation | **%s** | [.deploy-agent/e2e/events.jsonl](.deploy-agent/e2e/events.jsonl) |\n' "$lifecycle_result"
+            printf '| Application log | **%s** | [service.log](service.log) |\n' "$service_log_result"
+            printf '| Agent log | available | [serve.log](serve.log) |\n'
+            printf '| OTEL console output | **%s** | [serve.log](serve.log) |\n' "$otel_console_result"
+            printf '| Running processes | available | [processes-while-running.txt](processes-while-running.txt) |\n'
+            printf '| Final processes | available | [processes-after-stop.txt](processes-after-stop.txt) |\n\n'
+            printf '## Build metadata\n\n'
+            printf '\n```text\n'
+            cat "$root/metadata.txt"
+            printf '```\n'
+          } > "$root/report.md"
+          {
+            printf '<!doctype html><meta charset="utf-8"><title>Deploy Agent E2E report</title>'
+            printf '<style>body{font:16px system-ui;margin:2rem;max-width:60rem}table{border-collapse:collapse;width:100%%}td,th{border:1px solid #ccc;padding:.6rem;text-align:left}code{white-space:pre-wrap}</style>'
+            printf '<h1>Deploy Agent E2E report</h1><table><tr><th>Check</th><th>Result</th><th>Evidence</th></tr>'
+            printf '<tr><td>Application response (/)</td><td><strong>%s</strong></td><td><a href="root-response.json">response</a></td></tr>' "$root_result"
+            printf '<tr><td>Readiness (/health)</td><td><strong>%s</strong></td><td><a href="health-response.json">response</a> · <a href="health-status.txt">status</a></td></tr>' "$health_result"
+            printf '<tr><td>Lifecycle activation</td><td><strong>%s</strong></td><td><a href=".deploy-agent/e2e/events.jsonl">events</a></td></tr>' "$lifecycle_result"
+            printf '<tr><td>Application log</td><td><strong>%s</strong></td><td><a href="service.log">service.log</a></td></tr>' "$service_log_result"
+            printf '<tr><td>Agent log</td><td>available</td><td><a href="serve.log">serve.log</a></td></tr>'
+            printf '<tr><td>OTEL console output</td><td><strong>%s</strong></td><td><a href="serve.log">serve.log</a></td></tr></table>' "$otel_console_result"
+            printf '<h2>Build metadata</h2><pre><code>'
+            sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' "$root/metadata.txt"
+            printf '</code></pre>'
+          } > "$root/report.html"
+      - name: Publish qualification summary
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/deploy-agent-example-run"
+          if test -s "$root/report.md"; then
+            tee -a "$GITHUB_STEP_SUMMARY" < "$root/report.md"
+          else
+            printf '# Deploy Agent E2E report\n\nReport generation failed; inspect the raw evidence artifact.\n' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload lifecycle evidence
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7.0.2
         with:
-          name: deploy-agent-e2e-evidence
-          path: ${{ runner.temp }}/deploy-agent-e2e-run
+          name: deploy-agent-example-e2e-evidence
+          path: ${{ runner.temp }}/deploy-agent-example-run
           if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 7
