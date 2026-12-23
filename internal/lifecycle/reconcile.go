@@ -56,16 +56,17 @@ type event struct {
 
 // Manager owns one setup's process and durable lifecycle evidence.
 type Manager struct {
-	mu        sync.Mutex
-	statePath string
-	eventPath string
-	setupID   string
-	operation string
-	current   *process.Instance
-	state     persistedState
-	proxy     *proxy.Proxy
-	publisher *observability.Publisher
-	collector *collector.Supervisor
+	mu               sync.Mutex
+	statePath        string
+	eventPath        string
+	setupID          string
+	operation        string
+	current          *process.Instance
+	state            persistedState
+	proxy            *proxy.Proxy
+	publishers       []*observability.Publisher
+	collector        *collector.Supervisor
+	consoleCollector *collector.Supervisor
 }
 
 // AttachProxy makes successful reconciliations switch traffic to the ready
@@ -109,15 +110,27 @@ func New(setupPath string) (*Manager, error) {
 		setupID:   setup.Name,
 		state:     persistedState{State: StateIdle},
 	}
-	observabilityEndpoint := setup.Observability.Endpoint
+	endpoints := []string{setup.Observability.Endpoint}
 	if setup.Observability.Collector != nil {
-		observabilityEndpoint = collectorLogsEndpoint(setup.Observability.Collector.Endpoint)
+		endpoints = append(endpoints, collectorLogsEndpoint(setup.Observability.Collector.Endpoint))
 	}
-	if observabilityEndpoint != "" {
-		manager.publisher, err = observability.New(observabilityEndpoint)
-		if err != nil {
-			return nil, fmt.Errorf("observability: %w", err)
+	if setup.Observability.ConsoleCollector != nil {
+		endpoints = append(endpoints, collectorLogsEndpoint(setup.Observability.ConsoleCollector.Endpoint))
+	}
+	seenEndpoints := map[string]struct{}{}
+	for _, endpoint := range endpoints {
+		if endpoint == "" {
+			continue
 		}
+		if _, seen := seenEndpoints[endpoint]; seen {
+			continue
+		}
+		seenEndpoints[endpoint] = struct{}{}
+		publisher, publisherErr := observability.New(endpoint)
+		if publisherErr != nil {
+			return nil, fmt.Errorf("observability: %w", publisherErr)
+		}
+		manager.publishers = append(manager.publishers, publisher)
 	}
 	if err := manager.loadState(); err != nil {
 		return nil, err
@@ -138,10 +151,16 @@ func (m *Manager) Close(ctx context.Context) error {
 		_ = m.collector.Stop(ctx)
 		m.collector = nil
 	}
-	if m.publisher == nil {
-		return nil
+	if m.consoleCollector != nil {
+		_ = m.consoleCollector.Stop(ctx)
+		m.consoleCollector = nil
 	}
-	return m.publisher.Shutdown(ctx)
+	var closeErr error
+	for _, publisher := range m.publishers {
+		closeErr = errors.Join(closeErr, publisher.Shutdown(ctx))
+	}
+	m.publishers = nil
+	return closeErr
 }
 
 // Reconcile starts a new process when the desired command or environment
@@ -261,7 +280,7 @@ func (m *Manager) Stop(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.operation = newOperationID()
-	if m.current == nil && m.collector == nil {
+	if m.current == nil && m.collector == nil && m.consoleCollector == nil {
 		return m.transition(StateIdle, "stop_noop", m.state.Revision)
 	}
 	if err := m.transition(StateStopping, "stop_requested", m.state.Revision); err != nil {
@@ -288,28 +307,51 @@ func (m *Manager) Stop(ctx context.Context) error {
 		}
 		m.collector = nil
 	}
+	if m.consoleCollector != nil {
+		if err := m.consoleCollector.Stop(ctx); err != nil {
+			_ = m.recordEventOutcome("console_collector_stop_failed", m.state.Revision, "failure")
+		} else {
+			_ = m.recordEvent("console_collector_stopped", m.state.Revision)
+		}
+		m.consoleCollector = nil
+	}
 	return m.transition(StateIdle, "process_idle", "")
 }
 
 func (m *Manager) ensureCollector(ctx context.Context, setupPath string, setup config.Setup) {
-	if setup.Observability.Collector == nil || m.collector != nil {
-		return
+	if setup.Observability.Collector != nil && m.collector == nil {
+		value := setup.Observability.Collector
+		manager, err := startCollector(ctx, setupPath, value, nil, nil)
+		if err != nil {
+			_ = m.recordEventOutcome("collector_start_failed", "", "failure")
+		} else {
+			m.collector = manager
+			_ = m.recordEvent("collector_started", "")
+		}
 	}
-	value := setup.Observability.Collector
-	manager, err := collector.Start(ctx, collector.Spec{
+	if setup.Observability.ConsoleCollector != nil && m.consoleCollector == nil {
+		value := setup.Observability.ConsoleCollector
+		manager, err := startCollector(ctx, setupPath, value, os.Stdout, os.Stderr)
+		if err != nil {
+			_ = m.recordEventOutcome("console_collector_start_failed", "", "failure")
+		} else {
+			m.consoleCollector = manager
+			_ = m.recordEvent("console_collector_started", "")
+		}
+	}
+}
+
+func startCollector(ctx context.Context, setupPath string, value *config.CollectorConfig, stdout, stderr *os.File) (*collector.Supervisor, error) {
+	return collector.Start(ctx, collector.Spec{
 		Command:     value.Command,
 		Directory:   filepath.Dir(setupPath),
 		Readiness:   value.Readiness,
 		SHA256:      value.SHA256,
 		MaxRestarts: value.MaxRestarts,
 		Backoff:     value.Backoff,
+		Stdout:      stdout,
+		Stderr:      stderr,
 	})
-	if err != nil {
-		_ = m.recordEventOutcome("collector_start_failed", "", "failure")
-		return
-	}
-	m.collector = manager
-	_ = m.recordEvent("collector_started", "")
 }
 
 // Monitor reconciles and keeps the process running until the context is
@@ -461,8 +503,10 @@ func (m *Manager) log(value event) error {
 	}
 	defer file.Close()
 	_, err = file.Write(append(data, '\n'))
-	if err == nil && m.publisher != nil {
-		m.publisher.Publish(value.Type, value.Setup, data)
+	if err == nil {
+		for _, publisher := range m.publishers {
+			publisher.Publish(value.Type, value.Setup, data)
+		}
 	}
 	return err
 }

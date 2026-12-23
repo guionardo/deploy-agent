@@ -25,7 +25,7 @@ func TestInjectObservabilityEndpoint(t *testing.T) {
 	require.Empty(t, resolved)
 }
 
-func TestInjectObservabilityCollectorEndpoint(t *testing.T) {
+func TestExternalObservabilityEndpointRemainsAuthoritative(t *testing.T) {
 	setup := config.Setup{Observability: config.Observability{
 		Endpoint:       "https://collector.example.test/v1/logs",
 		InjectEndpoint: true,
@@ -35,7 +35,17 @@ func TestInjectObservabilityCollectorEndpoint(t *testing.T) {
 	}}
 	resolved := map[string]string{}
 	injectObservabilityEndpoint(resolved, nil, setup)
-	require.Equal(t, "http://127.0.0.1:4318", resolved[otelEndpointEnvironment])
+	require.Equal(t, setup.Observability.Endpoint, resolved[otelEndpointEnvironment])
+}
+
+func TestInjectObservabilityConsoleCollectorEndpointWhenNoExternalEndpoint(t *testing.T) {
+	setup := config.Setup{Observability: config.Observability{
+		InjectEndpoint:   true,
+		ConsoleCollector: &config.CollectorConfig{Endpoint: "http://127.0.0.1:4319"},
+	}}
+	resolved := map[string]string{}
+	injectObservabilityEndpoint(resolved, nil, setup)
+	require.Equal(t, "http://127.0.0.1:4319", resolved[otelEndpointEnvironment])
 }
 
 func TestCollectorLogsEndpoint(t *testing.T) {

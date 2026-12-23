@@ -13,8 +13,11 @@ func injectObservabilityEndpoint(resolved map[string]string, baseEnv []string, s
 		return
 	}
 	endpoint := setup.Observability.Endpoint
-	if setup.Observability.Collector != nil {
+	if endpoint == "" && setup.Observability.Collector != nil {
 		endpoint = setup.Observability.Collector.Endpoint
+	}
+	if endpoint == "" && setup.Observability.ConsoleCollector != nil {
+		endpoint = setup.Observability.ConsoleCollector.Endpoint
 	}
 	if endpoint == "" {
 		return

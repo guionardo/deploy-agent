@@ -120,7 +120,15 @@ type installation struct {
 			Readiness   string
 			MaxRestarts int `toml:"max-restarts"`
 			BackoffMS   int `toml:"backoff-ms"`
-		}
+		} `toml:"collector"`
+		ConsoleCollector *struct {
+			Command     []string
+			SHA256      string
+			Endpoint    string
+			Readiness   string
+			MaxRestarts int `toml:"max-restarts"`
+			BackoffMS   int `toml:"backoff-ms"`
+		} `toml:"console-collector"`
 	}
 	Dependencies map[string]DependencyTarget
 }
@@ -169,9 +177,10 @@ type UpdateWindow struct {
 
 // Observability configures optional lifecycle event publication.
 type Observability struct {
-	Endpoint       string
-	InjectEndpoint bool
-	Collector      *CollectorConfig
+	Endpoint         string
+	InjectEndpoint   bool
+	Collector        *CollectorConfig
+	ConsoleCollector *CollectorConfig
 }
 
 // CollectorConfig selects an optional setup-dedicated Collector process.
@@ -423,10 +432,14 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 			return Setup{}, errors.New("setup: observability.endpoint must use HTTPS unless it targets loopback")
 		}
 	}
-	if local.Observability.InjectEndpoint && strings.TrimSpace(local.Observability.Endpoint) == "" && local.Observability.Collector == nil {
-		return Setup{}, errors.New("setup: observability.inject-endpoint requires observability.endpoint")
+	if local.Observability.InjectEndpoint && strings.TrimSpace(local.Observability.Endpoint) == "" && local.Observability.Collector == nil && local.Observability.ConsoleCollector == nil {
+		return Setup{}, errors.New("setup: observability.inject-endpoint requires an observability endpoint or Collector")
 	}
-	collector, err := validateCollector(local.Observability.Collector)
+	collector, err := validateCollector(local.Observability.Collector, "collector")
+	if err != nil {
+		return Setup{}, err
+	}
+	consoleCollector, err := validateCollector(local.Observability.ConsoleCollector, "console-collector")
 	if err != nil {
 		return Setup{}, err
 	}
@@ -441,9 +454,10 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 			Account:  local.Secrets.Account,
 		},
 		Observability: Observability{
-			Endpoint:       strings.TrimSpace(local.Observability.Endpoint),
-			InjectEndpoint: local.Observability.InjectEndpoint,
-			Collector:      collector,
+			Endpoint:         strings.TrimSpace(local.Observability.Endpoint),
+			InjectEndpoint:   local.Observability.InjectEndpoint,
+			Collector:        collector,
+			ConsoleCollector: consoleCollector,
 		},
 	}
 	if setup.SecretStore.Provider == "" {
@@ -585,27 +599,27 @@ func validateCollector(value *struct {
 	Readiness   string
 	MaxRestarts int `toml:"max-restarts"`
 	BackoffMS   int `toml:"backoff-ms"`
-}) (*CollectorConfig, error) {
+}, name string) (*CollectorConfig, error) {
 	if value == nil {
 		return nil, nil
 	}
 	if len(value.Command) == 0 || strings.TrimSpace(value.Command[0]) == "" {
-		return nil, errors.New("setup: observability.collector.command requires an executable")
+		return nil, fmt.Errorf("setup: observability.%s.command requires an executable", name)
 	}
 	for _, arg := range value.Command {
 		if strings.ContainsRune(arg, 0) {
-			return nil, errors.New("setup: observability.collector.command contains a NUL byte")
+			return nil, fmt.Errorf("setup: observability.%s.command contains a NUL byte", name)
 		}
 	}
 	digest, err := hex.DecodeString(strings.TrimSpace(value.SHA256))
 	if err != nil || len(digest) != sha256.Size {
-		return nil, errors.New("setup: observability.collector.sha256 requires 64 hexadecimal digits")
+		return nil, fmt.Errorf("setup: observability.%s.sha256 requires 64 hexadecimal digits", name)
 	}
-	endpoint, err := validateLoopbackEndpoint(value.Endpoint, "observability.collector.endpoint")
+	endpoint, err := validateLoopbackEndpoint(value.Endpoint, "observability."+name+".endpoint")
 	if err != nil {
 		return nil, err
 	}
-	readiness, err := validateLoopbackEndpoint(value.Readiness, "observability.collector.readiness")
+	readiness, err := validateLoopbackEndpoint(value.Readiness, "observability."+name+".readiness")
 	if err != nil {
 		return nil, err
 	}
@@ -614,14 +628,14 @@ func validateCollector(value *struct {
 		maxRestarts = 2
 	}
 	if maxRestarts < 0 || maxRestarts > 10 {
-		return nil, errors.New("setup: observability.collector.max-restarts must be between 0 and 10")
+		return nil, fmt.Errorf("setup: observability.%s.max-restarts must be between 0 and 10", name)
 	}
 	backoff := value.BackoffMS
 	if backoff == 0 {
 		backoff = 100
 	}
 	if backoff < 0 || backoff > 60000 {
-		return nil, errors.New("setup: observability.collector.backoff-ms must be between 0 and 60000")
+		return nil, fmt.Errorf("setup: observability.%s.backoff-ms must be between 0 and 60000", name)
 	}
 	return &CollectorConfig{
 		Command:     append([]string{}, value.Command...),

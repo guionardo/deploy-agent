@@ -212,6 +212,26 @@ The first automated qualification is Linux-only. Windows and macOS execution
 remain separate platform qualification work and must not be inferred from this
 workflow result.
 
+### QF-11 — console OpenTelemetry Collector
+
+Maps to QS-024.
+
+Configure `[observability.console-collector]` with a disposable verified
+Collector and a loopback OTLP endpoint whose pipeline uses the console/debug
+exporter. Start the application with `inject-endpoint = true` and no external
+endpoint; verify that `OTEL_EXPORTER_OTLP_ENDPOINT` resolves to the console
+Collector endpoint and that sanitized lifecycle or application telemetry is
+visible in the deploy-agent console/log. Repeat with an external endpoint and
+verify that the external endpoint remains authoritative for application
+injection while lifecycle events are published to both distinct destinations.
+
+Stop the console Collector or make its readiness URL unavailable. Verify the
+bounded restart attempts, `console_collector_start_failed` or equivalent
+sanitized event, continued application readiness, and clean shutdown. Capture
+the Collector console output, deploy-agent log, lifecycle JSONL, process list
+and final release state. Confirm that no secret, token, request body or raw
+response appears in the evidence.
+
 ## Completion checklist
 
 - [ ] Every scenario has a metadata file and outcome.

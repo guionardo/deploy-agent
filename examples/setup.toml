@@ -96,5 +96,15 @@ endpoint = "http://127.0.0.1:4318/v1/logs"
 # max-restarts = 2
 # backoff-ms = 100
 
+# Optional console/debug Collector. Its stdout and stderr are forwarded to the
+# deploy-agent console and are suitable for CI evidence.
+# [observability.console-collector]
+# command = ["otelcol", "--config", "collector-console.yaml"]
+# sha256 = "<64-character-hex-digest>"
+# endpoint = "http://127.0.0.1:4319"
+# readiness = "http://127.0.0.1:13134/"
+# max-restarts = 2
+# backoff-ms = 100
+
 [dependencies.database]
 connection = "secret:DATABASE_URL"
