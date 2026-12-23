@@ -184,3 +184,4 @@ jobs:
           path: ${{ runner.temp }}/deploy-agent-example-run
           if-no-files-found: ignore
           include-hidden-files: true
+          retention-days: 7
