@@ -51,7 +51,7 @@ func TestInjectObservabilityConsoleCollectorEndpointWhenNoExternalEndpoint(t *te
 func TestInjectObservabilityLocalEndpoint(t *testing.T) {
 	setup := config.Setup{Observability: config.Observability{
 		InjectEndpoint: true,
-		OTLP:           &config.OTLPConfig{Mode: "console"},
+		OTLP:           &config.OTLPConfig{Sinks: []string{"console"}},
 	}}
 	resolved := map[string]string{}
 	injectObservabilityEndpointAt(resolved, nil, setup, "http://127.0.0.1:43210")
