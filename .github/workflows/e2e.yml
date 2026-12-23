@@ -74,6 +74,10 @@ jobs:
           release_dir=$("$RUNNER_TEMP/deploy-agent" release list \
             --setup "$root/setup.toml" | awk 'NR == 1 {print $3}')
           test -n "$release_dir"
+          (
+            cd "$release_dir"
+            uv run --locked python -c 'import main'
+          )
 
           "$RUNNER_TEMP/deploy-agent" serve \
             --release "$release_dir" \
@@ -84,7 +88,7 @@ jobs:
           trap 'kill -INT "$agent_pid" 2>/dev/null || true; wait "$agent_pid" 2>/dev/null || true' EXIT
 
           ready=false
-          for attempt in $(seq 1 30); do
+          for attempt in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:18080/ >/dev/null; then
               ready=true
               break
