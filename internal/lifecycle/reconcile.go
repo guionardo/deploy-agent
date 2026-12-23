@@ -23,6 +23,7 @@ import (
 	"github.com/guionardo/deploy-agent/internal/environment"
 	"github.com/guionardo/deploy-agent/internal/health"
 	"github.com/guionardo/deploy-agent/internal/observability"
+	localotlp "github.com/guionardo/deploy-agent/internal/otlp"
 	"github.com/guionardo/deploy-agent/internal/process"
 	"github.com/guionardo/deploy-agent/internal/proxy"
 	runtimeprovider "github.com/guionardo/deploy-agent/internal/runtime"
@@ -65,6 +66,7 @@ type Manager struct {
 	state            persistedState
 	proxy            *proxy.Proxy
 	publishers       []*observability.Publisher
+	localOTLP        *localotlp.Endpoint
 	collector        *collector.Supervisor
 	consoleCollector *collector.Supervisor
 }
@@ -110,6 +112,17 @@ func New(setupPath string) (*Manager, error) {
 		setupID:   setup.Name,
 		state:     persistedState{State: StateIdle},
 	}
+	if setup.Observability.OTLP != nil {
+		endpoint, endpointErr := localotlp.Start(localotlp.Config{
+			Mode:         setup.Observability.OTLP.Mode,
+			Endpoint:     setup.Observability.OTLP.Endpoint,
+			MaxBodyBytes: setup.Observability.OTLP.MaxBodyBytes,
+		}, os.Stdout)
+		if endpointErr != nil {
+			return nil, fmt.Errorf("observability otlp: %w", endpointErr)
+		}
+		manager.localOTLP = endpoint
+	}
 	endpoints := []string{setup.Observability.Endpoint}
 	if setup.Observability.Collector != nil {
 		endpoints = append(endpoints, collectorLogsEndpoint(setup.Observability.Collector.Endpoint))
@@ -128,11 +141,17 @@ func New(setupPath string) (*Manager, error) {
 		seenEndpoints[endpoint] = struct{}{}
 		publisher, publisherErr := observability.New(endpoint)
 		if publisherErr != nil {
+			if manager.localOTLP != nil {
+				_ = manager.localOTLP.Close(context.Background())
+			}
 			return nil, fmt.Errorf("observability: %w", publisherErr)
 		}
 		manager.publishers = append(manager.publishers, publisher)
 	}
 	if err := manager.loadState(); err != nil {
+		if manager.localOTLP != nil {
+			_ = manager.localOTLP.Close(context.Background())
+		}
 		return nil, err
 	}
 	return manager, nil
@@ -147,6 +166,10 @@ func collectorLogsEndpoint(endpoint string) string {
 
 // Close flushes optional observability events without affecting lifecycle state.
 func (m *Manager) Close(ctx context.Context) error {
+	if m.localOTLP != nil {
+		_ = m.localOTLP.Close(ctx)
+		m.localOTLP = nil
+	}
 	if m.collector != nil {
 		_ = m.collector.Stop(ctx)
 		m.collector = nil
@@ -178,7 +201,11 @@ func (m *Manager) Reconcile(ctx context.Context, manifestPath, setupPath string,
 	if err != nil {
 		return err
 	}
-	injectObservabilityEndpoint(resolved, baseEnv, setup)
+	localEndpoint := ""
+	if m.localOTLP != nil {
+		localEndpoint = m.localOTLP.URL()
+	}
+	injectObservabilityEndpointAt(resolved, baseEnv, setup, localEndpoint)
 	env, err := environment.Apply(baseEnv, resolved)
 	if err != nil {
 		return err

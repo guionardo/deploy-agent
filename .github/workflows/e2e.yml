@@ -50,33 +50,6 @@ jobs:
           cp e2e-app/pyproject.toml "$root/release/pyproject.toml"
           cp e2e-app/uv.lock "$root/release/uv.lock"
           cp e2e-app/deploy-agent.toml "$root/release/deploy-agent.toml"
-          cat > "$root/console-collector.py" <<'PY'
-          from http.server import BaseHTTPRequestHandler, HTTPServer
-
-          class Collector(BaseHTTPRequestHandler):
-              def do_GET(self):
-                  if self.path == "/health":
-                      self.send_response(200)
-                      self.end_headers()
-                      self.wfile.write(b"ok")
-                      return
-                  self.send_error(404)
-
-              def do_POST(self):
-                  size = int(self.headers.get("Content-Length", "0"))
-                  payload = self.rfile.read(size)
-                  print(f"OTEL_CONSOLE_EXPORT content_type={self.headers.get('Content-Type', '')} bytes={len(payload)}", flush=True)
-                  if self.headers.get("Content-Type", "").startswith("application/json"):
-                      print(payload.decode("utf-8", "replace"), flush=True)
-                  self.send_response(200)
-                  self.end_headers()
-
-              def log_message(self, format, *args):
-                  return
-
-          HTTPServer(("127.0.0.1", 4319), Collector).serve_forever()
-          PY
-          collector_digest=$(sha256sum "$root/console-collector.py" | awk '{print $1}')
           (
             cd "$root/release"
             zip -X -q "$root/release.zip" main.py README.md pyproject.toml uv.lock deploy-agent.toml
@@ -94,11 +67,9 @@ jobs:
             '[observability]' \
             'inject-endpoint = true' \
             '' \
-            '[observability.console-collector]' \
-            "command = [\"python\", \"$root/console-collector.py\"]" \
-            "sha256 = \"$collector_digest\"" \
-            'endpoint = "http://127.0.0.1:4319"' \
-            'readiness = "http://127.0.0.1:4319/health"' > "$root/setup.toml"
+            '[observability.otlp]' \
+            'mode = "console"' \
+            'max-body-bytes = 1048576' > "$root/setup.toml"
           "$RUNNER_TEMP/deploy-agent" env set FASTAPI_OTEL_AUTO_CONFIGURE true \
             --setup "$root/setup.toml"
           "$RUNNER_TEMP/deploy-agent" env set OTEL_SERVICE_NAME deploy-agent-example \
@@ -131,6 +102,7 @@ jobs:
             kill -INT "$agent_pid" 2>/dev/null || true
             wait "$agent_pid" 2>/dev/null || true
             cp "$release_dir/service.log" "$root/service.log" 2>/dev/null || true
+            grep 'OTEL_CONSOLE_EXPORT' "$root/serve.log" > "$root/otel-console.log" 2>/dev/null || true
             ps -ef > "$root/processes-after-stop.txt" || true
           }
           trap collect_evidence EXIT
@@ -144,12 +116,24 @@ jobs:
             sleep 1
           done
           test "$ready" = true
-          curl --fail --silent http://127.0.0.1:18080/ > "$root/root-response.json"
+          for request in 1 2 3; do
+            curl --fail --silent http://127.0.0.1:18080/ > "$root/root-response-$request.json"
+            test "$(tr -d '\n' < "$root/root-response-$request.json")" = '{"message":"Hello World"}'
+          done
+          cp "$root/root-response-3.json" "$root/root-response.json"
           curl --fail --silent http://127.0.0.1:18080/health \
             --output "$root/health-response.json" \
             --write-out '%{http_code}' > "$root/health-status.txt"
-          test "$(tr -d '\n' < "$root/root-response.json")" = '{"message":"Hello World"}'
           test "$(cat "$root/health-status.txt")" = 200
+          curl --silent http://127.0.0.1:18080/error \
+            --output "$root/error-response.json" \
+            --write-out '%{http_code}' > "$root/error-status.txt"
+          test "$(cat "$root/error-status.txt")" = 500
+          test "$(tr -d '\n' < "$root/error-response.json")" = '{"detail":"Internal Server Error"}'
+          curl --fail --silent http://127.0.0.1:18080/health \
+            --output "$root/health-after-error-response.json" \
+            --write-out '%{http_code}' > "$root/health-after-error-status.txt"
+          test "$(cat "$root/health-after-error-status.txt")" = 200
           grep -q 'process_active' "$root/.deploy-agent/e2e/events.jsonl"
           ps -ef > "$root/processes-while-running.txt"
       - name: Generate qualification report
@@ -162,14 +146,22 @@ jobs:
           app_revision=$(git -C e2e-app rev-parse HEAD 2>/dev/null || printf 'unavailable')
           root_result=FAIL
           health_result=FAIL
+          error_result=FAIL
+          health_after_error_result=FAIL
           lifecycle_result=FAIL
           service_log_result=FAIL
           otel_console_result=FAIL
+          counter_result=FAIL
           if grep -qxF '{"message":"Hello World"}' "$root/root-response.json" 2>/dev/null; then root_result=PASS; fi
           if test "$(cat "$root/health-status.txt" 2>/dev/null || true)" = 200; then health_result=PASS; fi
+          if test "$(cat "$root/error-status.txt" 2>/dev/null || true)" = 500 && grep -qxF '{"detail":"Internal Server Error"}' "$root/error-response.json" 2>/dev/null; then error_result=PASS; fi
+          if test "$(cat "$root/health-after-error-status.txt" 2>/dev/null || true)" = 200; then health_after_error_result=PASS; fi
           if grep -q 'process_active' "$root/.deploy-agent/e2e/events.jsonl" 2>/dev/null; then lifecycle_result=PASS; fi
           if test -s "$root/service.log"; then service_log_result=PASS; fi
           if grep -q 'OTEL_CONSOLE_EXPORT' "$root/serve.log" 2>/dev/null; then otel_console_result=PASS; fi
+          if grep -q '"key":"counter.value","value":{"intValue":"1"}' "$root/serve.log" 2>/dev/null && \
+             grep -q '"key":"counter.value","value":{"intValue":"2"}' "$root/serve.log" 2>/dev/null && \
+             grep -q '"key":"counter.value","value":{"intValue":"3"}' "$root/serve.log" 2>/dev/null; then counter_result=PASS; fi
           {
             printf 'runner_os=%s\n' "$RUNNER_OS"
             printf 'workflow_run=%s\n' "$GITHUB_RUN_ID"
@@ -181,11 +173,14 @@ jobs:
             printf '# Deploy Agent E2E report\n\n'
             printf '| Check | Result | Evidence |\n|---|---|---|\n'
             printf '| Application response (`/`) | **%s** | [root-response.json](root-response.json) |\n' "$root_result"
+            printf '| Counter traces (`/` x3) | **%s** | [serve.log](serve.log) |\n' "$counter_result"
             printf '| Readiness (`/health`) | **%s** | [health-response.json](health-response.json), [health-status.txt](health-status.txt) |\n' "$health_result"
+            printf '| Error endpoint (`/error`) | **%s** | [error-response.json](error-response.json), [error-status.txt](error-status.txt) |\n' "$error_result"
+            printf '| Recovery after error | **%s** | [health-after-error-response.json](health-after-error-response.json), [health-after-error-status.txt](health-after-error-status.txt) |\n' "$health_after_error_result"
             printf '| Lifecycle activation | **%s** | [.deploy-agent/e2e/events.jsonl](.deploy-agent/e2e/events.jsonl) |\n' "$lifecycle_result"
             printf '| Application log | **%s** | [service.log](service.log) |\n' "$service_log_result"
             printf '| Agent log | available | [serve.log](serve.log) |\n'
-            printf '| OTEL console output | **%s** | [serve.log](serve.log) |\n' "$otel_console_result"
+            printf '| OTEL console output | **%s** | [otel-console.log](otel-console.log) |\n' "$otel_console_result"
             printf '| Running processes | available | [processes-while-running.txt](processes-while-running.txt) |\n'
             printf '| Final processes | available | [processes-after-stop.txt](processes-after-stop.txt) |\n\n'
             printf '## Build metadata\n\n'
@@ -198,11 +193,14 @@ jobs:
             printf '<style>body{font:16px system-ui;margin:2rem;max-width:60rem}table{border-collapse:collapse;width:100%%}td,th{border:1px solid #ccc;padding:.6rem;text-align:left}code{white-space:pre-wrap}</style>'
             printf '<h1>Deploy Agent E2E report</h1><table><tr><th>Check</th><th>Result</th><th>Evidence</th></tr>'
             printf '<tr><td>Application response (/)</td><td><strong>%s</strong></td><td><a href="root-response.json">response</a></td></tr>' "$root_result"
+            printf '<tr><td>Counter traces (/ x3)</td><td><strong>%s</strong></td><td><a href="serve.log">serve.log</a></td></tr>' "$counter_result"
             printf '<tr><td>Readiness (/health)</td><td><strong>%s</strong></td><td><a href="health-response.json">response</a> · <a href="health-status.txt">status</a></td></tr>' "$health_result"
+            printf '<tr><td>Error endpoint (/error)</td><td><strong>%s</strong></td><td><a href="error-response.json">response</a> · <a href="error-status.txt">status</a></td></tr>' "$error_result"
+            printf '<tr><td>Recovery after error</td><td><strong>%s</strong></td><td><a href="health-after-error-response.json">response</a> · <a href="health-after-error-status.txt">status</a></td></tr>' "$health_after_error_result"
             printf '<tr><td>Lifecycle activation</td><td><strong>%s</strong></td><td><a href=".deploy-agent/e2e/events.jsonl">events</a></td></tr>' "$lifecycle_result"
             printf '<tr><td>Application log</td><td><strong>%s</strong></td><td><a href="service.log">service.log</a></td></tr>' "$service_log_result"
             printf '<tr><td>Agent log</td><td>available</td><td><a href="serve.log">serve.log</a></td></tr>'
-            printf '<tr><td>OTEL console output</td><td><strong>%s</strong></td><td><a href="serve.log">serve.log</a></td></tr></table>' "$otel_console_result"
+            printf '<tr><td>OTEL console output</td><td><strong>%s</strong></td><td><a href="otel-console.log">otel-console.log</a></td></tr></table>' "$otel_console_result"
             printf '<h2>Build metadata</h2><pre><code>'
             sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' "$root/metadata.txt"
             printf '</code></pre>'
