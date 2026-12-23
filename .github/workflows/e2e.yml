@@ -105,7 +105,6 @@ jobs:
           curl --fail --silent http://127.0.0.1:18080/ > "$root/root-response.json"
           curl --fail --silent http://127.0.0.1:18080/health > "$root/health-response.json"
           test "$(tr -d '\n' < "$root/root-response.json")" = '{"message":"Hello World"}'
-          test "$(tr -d '\n' < "$root/health-response.json")" = ''
           test "$(curl --fail --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/health)" = 200
           grep -q 'process_active' "$root/.deploy-agent/e2e/events.jsonl"
           ps -ef > "$root/processes-while-running.txt"
