@@ -26,13 +26,13 @@ jobs:
           repository: guionardo/deploy-agent-example
           path: e2e-app
           persist-credentials: false
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.14"
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.8.17"
       - name: Build the agent
@@ -85,7 +85,13 @@ jobs:
             --listen 127.0.0.1:18080 \
             --port 0 > "$root/serve.log" 2>&1 &
           agent_pid=$!
-          trap 'kill -INT "$agent_pid" 2>/dev/null || true; wait "$agent_pid" 2>/dev/null || true' EXIT
+          collect_evidence() {
+            kill -INT "$agent_pid" 2>/dev/null || true
+            wait "$agent_pid" 2>/dev/null || true
+            cp "$release_dir/service.log" "$root/service.log" 2>/dev/null || true
+            ps -ef > "$root/processes-after-stop.txt" || true
+          }
+          trap collect_evidence EXIT
 
           ready=false
           for attempt in $(seq 1 60); do
@@ -96,12 +102,16 @@ jobs:
             sleep 1
           done
           test "$ready" = true
-          test "$(curl --fail --silent http://127.0.0.1:18080/)" = '{"message":"Hello World"}'
+          curl --fail --silent http://127.0.0.1:18080/ > "$root/root-response.json"
+          curl --fail --silent http://127.0.0.1:18080/health > "$root/health-response.json"
+          test "$(tr -d '\n' < "$root/root-response.json")" = '{"message":"Hello World"}'
+          test "$(tr -d '\n' < "$root/health-response.json")" = ''
           test "$(curl --fail --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/health)" = 200
           grep -q 'process_active' "$root/.deploy-agent/e2e/events.jsonl"
+          ps -ef > "$root/processes-while-running.txt"
       - name: Upload lifecycle evidence
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: deploy-agent-example-e2e-evidence
           path: ${{ runner.temp }}/deploy-agent-example-run

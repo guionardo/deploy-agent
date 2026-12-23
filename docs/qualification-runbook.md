@@ -205,7 +205,8 @@ Run `validate`, `reconcile --artifact`, and `prepare`; select the path printed
 by `release list`; then run `serve --release` with `--port 0` and a loopback
 proxy listener. Verify `GET /health` is ready, `GET /` returns
 `{"message":"Hello World"}`, and the setup-scoped `events.jsonl` contains
-`process_active`. Preserve the workflow log and the lifecycle directory as
+`process_active`. Preserve the workflow log, the application's `service.log`,
+the response captures, process snapshots, and the lifecycle directory as
 evidence. Stop the agent with an interrupt and verify the child process exits.
 
 The first automated qualification is Linux-only. Windows and macOS execution
