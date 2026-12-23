@@ -35,9 +35,9 @@ the bytes to acquire. See [ADR-0020](adr/0020-azure-devops-source-modes.md).
 
 ## Observability Collector managed by Deploy Agent
 
-Status: External endpoint and first managed lifecycle implemented; qualification open
+Status: Embedded local endpoint and first managed lifecycle implemented; managed Collector qualification open
 
-Related: [REQ-014](requirements.md), [ADR-0014](adr/0014-observability-and-opentelemetry.md), [ADR-0023](adr/0023-managed-opentelemetry-collector-deployment.md), [OpenTelemetry Collector](https://github.com/open-telemetry/opentelemetry-collector)
+Related: [REQ-014](requirements.md), [ADR-0014](adr/0014-observability-and-opentelemetry.md), [ADR-0023](adr/0023-managed-opentelemetry-collector-deployment.md), [ADR-0025](adr/0025-local-otlp-endpoint-sinks.md), [OpenTelemetry Collector](https://github.com/open-telemetry/opentelemetry-collector)
 
 ### Context
 
@@ -49,17 +49,23 @@ Deploy Agent would own:
 
 - Collector lifecycle, version pinning, readiness, restart policy, and shutdown.
 - Setup-scoped endpoint injection into the application environment.
+- The optional embedded loopback OTLP endpoint, including external forwarding
+  and redacted console output modes.
 - Collector configuration references, credentials, and TLS material through the secret store.
 - Sanitized lifecycle and deployment events.
 - A non-blocking policy when telemetry export is unavailable.
 
 The Collector would own:
 
-- OTLP reception for logs, metrics, and traces.
+- OTLP reception and processing pipelines for logs, metrics, and traces beyond
+  the embedded endpoint's bounded forwarding or debug output.
 - Batching, retry, queueing, sampling, and export to the observability suite.
 - Signal-specific processing and exporter configuration.
 
-Applications would remain responsible for their own instrumentation and signal semantics. Deploy Agent must not parse application telemetry or require an OpenTelemetry SDK in every runtime provider.
+Applications remain responsible for their own instrumentation and signal
+semantics. The embedded console sink parses OTLP payloads only to produce
+bounded, redacted debug output; it is not a general telemetry processor and
+does not require an OpenTelemetry SDK in every runtime provider.
 
 ### Deployment models to evaluate
 
@@ -67,29 +73,33 @@ Applications would remain responsible for their own instrumentation and signal s
 2. Host-shared Collector: one Collector serves multiple setups with routing and tenant isolation. This reduces resource use but requires ownership, routing, and upgrade coordination.
 3. Setup-dedicated Collector: each setup owns a Collector instance and endpoint. This improves isolation but increases CPU, memory, ports, and upgrade overhead.
 
-The external endpoint model is implemented for sanitized lifecycle logs through
+The embedded endpoint model is implemented for application telemetry through
+`[observability.otlp]`: `console` prints sanitized OTLP output to the agent log,
+while `external` forwards to a configured Collector. The external endpoint
+model is also implemented for sanitized lifecycle logs through
 the optional setup-local `[observability].endpoint` setting. A managed Collector
 should be added only when its operational benefits justify the additional
 process and configuration surface. The accepted recommendation is documented
 in [ADR-0023](adr/0023-managed-opentelemetry-collector-deployment.md): use an
 external Collector by default and make setup-dedicated native Collector
 management the first managed mode. Host-shared management remains deferred.
-The lifecycle implementation is covered by QS-022; exporter-specific
-configuration, resource limits and TLS/secret rotation remain separate work.
+The embedded endpoint is qualified by QS-025. The managed Collector lifecycle
+is covered by QS-022; exporter-specific configuration, resource limits and
+TLS/secret rotation remain separate work.
 
-The optional `observability.inject-endpoint` setting can pass the configured
-endpoint to the application as `OTEL_EXPORTER_OTLP_ENDPOINT`; explicit manifest
-or CLI values take precedence. Collector lifecycle management remains separate.
+The optional `observability.inject-endpoint` setting can pass the selected local
+or configured endpoint to the application as `OTEL_EXPORTER_OTLP_ENDPOINT`;
+explicit manifest or CLI values take precedence. Collector lifecycle management
+remains separate.
 
 ### Implementation decisions still open
 
 - The minimum supported Collector distribution and component allowlist.
-- The exact setup configuration shape and protected config rendering mechanism.
 - Resource-limit fields and platform-specific enforcement.
-- Readiness probing and local endpoint allocation.
 - How endpoint authentication, TLS, tenant routing, and secret rotation are configured.
 - Whether agent events use OTLP logs, traces, metrics, or a dedicated event schema.
 - Queue and retry bounds when the observability suite is unavailable.
+- Whether fan-out to external and console sinks is needed.
 - The custom distribution build and reproducibility policy, if needed.
 
 The host-shared model, strict telemetry gating, and a bundled runtime are
@@ -97,7 +107,13 @@ deferred by ADR-0023 rather than being implementation requirements.
 
 ### Qualification
 
-Add Linux, Windows, and macOS tests for collector startup, readiness, restart, endpoint injection, shutdown, export failure, secret redaction, and resource limits. Verify that application deployment and rollback continue when telemetry export is unavailable, while local sanitized lifecycle records remain available.
+QS-025 covers the embedded endpoint's dynamic loopback port, JSON/protobuf
+ingestion, console redaction, external forwarding, bounded requests, and clean
+shutdown. Add Linux, Windows, and macOS tests for the managed Collector's
+startup, readiness, restart, endpoint injection, shutdown, export failure,
+secret redaction, and resource limits under QS-022. Verify that application
+deployment and rollback continue when telemetry export is unavailable, while
+local sanitized lifecycle records remain available.
 
 
 ## Optional `uv` installation
