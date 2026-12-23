@@ -197,16 +197,16 @@ into evidence.
 Maps to QS-023.
 
 The automated workflow uses the public
-[`deploy-agent-e2e`](https://github.com/guionardo/deploy-agent-e2e) fixture. To
-repeat it locally, build the fixture, create a ZIP containing its binary and
-`deploy-agent.toml`, calculate the artifact SHA-256, and place that digest in a
-setup-local `[source]` section. Run `validate`, `reconcile --artifact`, and
-`prepare`; select the path printed by `release list`; then run `serve
---release` with `--port 0` and a loopback proxy listener. Verify `GET /` returns
-`HELLO OK`, `GET /health` returns `OK`, and the setup-scoped `events.jsonl`
-contains `process_active`. Preserve the workflow log and the lifecycle
-directory as evidence. Stop the agent with an interrupt and verify the child
-process exits.
+[`deploy-agent-example`](https://github.com/guionardo/deploy-agent-example)
+FastAPI application. To repeat it locally, create a ZIP containing its
+`main.py`, `pyproject.toml`, `uv.lock`, and `deploy-agent.toml`, calculate the
+artifact SHA-256, and place that digest in a setup-local `[source]` section.
+Run `validate`, `reconcile --artifact`, and `prepare`; select the path printed
+by `release list`; then run `serve --release` with `--port 0` and a loopback
+proxy listener. Verify `GET /` returns `{"message":"Hello World"}` and the
+setup-scoped `events.jsonl` contains `process_active`. Preserve the workflow
+log and the lifecycle directory as evidence. Stop the agent with an interrupt
+and verify the child process exits.
 
 The first automated qualification is Linux-only. Windows and macOS execution
 remain separate platform qualification work and must not be inferred from this

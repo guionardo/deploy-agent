@@ -23,32 +23,35 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v7.0.1
         with:
-          repository: guionardo/deploy-agent-e2e
+          repository: guionardo/deploy-agent-example
           path: e2e-app
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - name: Build the agent and fixture
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.17"
+      - name: Build the agent
         run: |
           set -euo pipefail
           go build -o "$RUNNER_TEMP/deploy-agent" ./cmd/deploy-agent
-          (
-            cd e2e-app
-            go build -o "$RUNNER_TEMP/deploy-agent-e2e" .
-          )
       - name: Run deployment and monitoring qualification
         shell: bash
         run: |
           set -euo pipefail
-          root="$RUNNER_TEMP/deploy-agent-e2e-run"
+          root="$RUNNER_TEMP/deploy-agent-example-run"
           mkdir -p "$root/release"
-          cp "$RUNNER_TEMP/deploy-agent-e2e" "$root/release/deploy-agent-e2e"
+          cp e2e-app/main.py "$root/release/main.py"
+          cp e2e-app/pyproject.toml "$root/release/pyproject.toml"
+          cp e2e-app/uv.lock "$root/release/uv.lock"
           cp e2e-app/deploy-agent.toml "$root/release/deploy-agent.toml"
-          chmod +x "$root/release/deploy-agent-e2e"
           (
             cd "$root/release"
-            zip -X -q "$root/release.zip" deploy-agent-e2e deploy-agent.toml
+            zip -X -q "$root/release.zip" main.py pyproject.toml uv.lock deploy-agent.toml
           )
           digest=$(sha256sum "$root/release.zip" | awk '{print $1}')
           printf '%s\n' \
@@ -81,20 +84,19 @@ jobs:
 
           ready=false
           for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:18080/health >/dev/null; then
+            if curl --fail --silent http://127.0.0.1:18080/ >/dev/null; then
               ready=true
               break
             fi
             sleep 1
           done
           test "$ready" = true
-          test "$(curl --fail --silent http://127.0.0.1:18080/)" = "HELLO OK"
-          test "$(curl --fail --silent http://127.0.0.1:18080/health)" = "OK"
+          test "$(curl --fail --silent http://127.0.0.1:18080/)" = '{"message":"Hello World"}'
           grep -q 'process_active' "$root/.deploy-agent/e2e/events.jsonl"
       - name: Upload lifecycle evidence
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: deploy-agent-e2e-evidence
-          path: ${{ runner.temp }}/deploy-agent-e2e-run
+          name: deploy-agent-example-e2e-evidence
+          path: ${{ runner.temp }}/deploy-agent-example-run
           if-no-files-found: ignore
