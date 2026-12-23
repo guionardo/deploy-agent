@@ -234,26 +234,14 @@ An update keeps the current healthy release serving while the candidate is
 downloaded, verified, prepared and checked:
 
 ```mermaid
-sequenceDiagram
-  participant S as Release source
-  participant D as Deploy Agent
-  participant A as Active release A
-  participant C as Candidate B
-  participant P as Proxy
-
-  D->>S: Discover candidate
-  S-->>D: Version and artifact metadata
-  D->>D: Verify digest and prepare B
-  D->>C: Start B and run readiness/dependencies
-  C-->>D: Ready or failed
-  alt B is ready
-    D->>P: Switch traffic to B
-    P->>A: Drain old requests
-    D->>A: Stop A
-  else B fails a gate
-    D->>A: Keep A active
-    D->>P: Continue serving A or return safe 503
-  end
+flowchart LR
+  Source[Release source] --> Discover[Deploy Agent discovers candidate]
+  Discover --> Verify[Verify digest and prepare B]
+  Verify --> Candidate[Start B and check readiness/dependencies]
+  Candidate --> Decision{B is ready?}
+  Decision -- yes --> Switch[Proxy switches to B]
+  Switch --> Drain[Drain and stop active A]
+  Decision -- no --> Keep[Keep A active\nor return safe 503]
 ```
 
 With `policy = "prompt"`, approve or reject only the observed candidate:
