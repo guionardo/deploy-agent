@@ -247,6 +247,10 @@ Stop the agent and verify that the application process and metrics sampler exit
 cleanly. Confirm that the evidence contains no command line, environment value,
 secret, request body, or raw response.
 
+The E2E qualification also terminates the application process once, verifies
+that readiness returns, and checks that `deploy_agent.application.restart.count`
+is exported with a positive value.
+
 ## Completion checklist
 
 - [ ] Every scenario has a metadata file and outcome.
