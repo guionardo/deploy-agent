@@ -273,7 +273,27 @@ func TestLoadSetupLocalOTLPConsoleEndpoint(t *testing.T) {
 
 	loaded, err := LoadSetupConfig(path)
 	require.NoError(t, err)
-	require.Equal(t, &OTLPConfig{Mode: "console", MaxBodyBytes: 1 << 20}, loaded.Observability.OTLP)
+	require.Equal(t, &OTLPConfig{Sinks: []string{"console"}, MaxBodyBytes: 1 << 20}, loaded.Observability.OTLP)
+}
+
+func TestLoadSetupLocalOTLPFanout(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[setup]\nname='demo'\n[observability.otlp]\nsinks=['console','external']\nendpoint='https://collector.example'\n"), 0600))
+
+	loaded, err := LoadSetupConfig(path)
+	require.NoError(t, err)
+	require.Equal(t, []string{"console", "external"}, loaded.Observability.OTLP.Sinks)
+	require.Equal(t, "https://collector.example", loaded.Observability.OTLP.Endpoint)
+}
+
+func TestLoadSetupLocalOTLPRejectsDuplicateSinks(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "setup.toml")
+	require.NoError(t, os.WriteFile(path, []byte("schema-version=1\n[setup]\nname='demo'\n[observability.otlp]\nsinks=['console','console']\n"), 0600))
+
+	_, err := LoadSetupConfig(path)
+	require.ErrorContains(t, err, "cannot contain duplicates")
 }
 
 func TestLoadSetupLocalOTLPExternalEndpointRejectsRemoteHTTP(t *testing.T) {

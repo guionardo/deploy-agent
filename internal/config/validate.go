@@ -115,6 +115,7 @@ type installation struct {
 		InjectEndpoint bool   `toml:"inject-endpoint"`
 		OTLP           *struct {
 			Mode         string
+			Sinks        []string
 			Endpoint     string
 			MaxBodyBytes int `toml:"max-body-bytes"`
 		} `toml:"otlp"`
@@ -191,7 +192,7 @@ type Observability struct {
 
 // OTLPConfig selects the optional local OTLP/HTTP endpoint.
 type OTLPConfig struct {
-	Mode         string
+	Sinks        []string
 	Endpoint     string
 	MaxBodyBytes int
 }
@@ -612,18 +613,44 @@ func LoadSetupConfig(setupPath string) (Setup, error) {
 
 func validateOTLP(value *struct {
 	Mode         string
+	Sinks        []string
 	Endpoint     string
 	MaxBodyBytes int `toml:"max-body-bytes"`
 }) (*OTLPConfig, error) {
 	if value == nil {
 		return nil, nil
 	}
-	mode := strings.ToLower(strings.TrimSpace(value.Mode))
-	if mode != "console" && mode != "external" {
-		return nil, errors.New("setup: observability.otlp.mode must be console or external")
+	sinks := make([]string, 0, len(value.Sinks))
+	if len(value.Sinks) == 0 && strings.TrimSpace(value.Mode) != "" {
+		sinks = append(sinks, strings.ToLower(strings.TrimSpace(value.Mode)))
+	} else if len(value.Sinks) > 0 && strings.TrimSpace(value.Mode) != "" {
+		return nil, errors.New("setup: observability.otlp.mode cannot be combined with observability.otlp.sinks")
+	} else {
+		for _, sink := range value.Sinks {
+			sinks = append(sinks, strings.ToLower(strings.TrimSpace(sink)))
+		}
+	}
+	if len(sinks) == 0 {
+		return nil, errors.New("setup: observability.otlp requires mode or sinks")
+	}
+	seen := make(map[string]struct{}, len(sinks))
+	for _, sink := range sinks {
+		if sink != "console" && sink != "external" {
+			return nil, errors.New("setup: observability.otlp sinks must be console or external")
+		}
+		if _, exists := seen[sink]; exists {
+			return nil, errors.New("setup: observability.otlp.sinks cannot contain duplicates")
+		}
+		seen[sink] = struct{}{}
 	}
 	endpoint := strings.TrimSpace(value.Endpoint)
-	if mode == "external" {
+	hasExternal := false
+	for _, sink := range sinks {
+		if sink == "external" {
+			hasExternal = true
+		}
+	}
+	if hasExternal {
 		parsed, err := url.Parse(endpoint)
 		if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 			return nil, errors.New("setup: observability.otlp.endpoint must be an absolute HTTP(S) URL without credentials or fragments")
@@ -635,7 +662,7 @@ func validateOTLP(value *struct {
 			return nil, errors.New("setup: observability.otlp.endpoint must use HTTPS unless it targets loopback")
 		}
 	} else if endpoint != "" {
-		return nil, errors.New("setup: observability.otlp.endpoint is only valid in external mode")
+		return nil, errors.New("setup: observability.otlp.endpoint requires the external sink")
 	}
 	maxBodyBytes := value.MaxBodyBytes
 	if maxBodyBytes == 0 {
@@ -644,7 +671,7 @@ func validateOTLP(value *struct {
 	if maxBodyBytes < 1 {
 		return nil, errors.New("setup: observability.otlp.max-body-bytes must be positive")
 	}
-	return &OTLPConfig{Mode: mode, Endpoint: strings.TrimRight(endpoint, "/"), MaxBodyBytes: maxBodyBytes}, nil
+	return &OTLPConfig{Sinks: sinks, Endpoint: strings.TrimRight(endpoint, "/"), MaxBodyBytes: maxBodyBytes}, nil
 }
 
 func validateCollector(value *struct {

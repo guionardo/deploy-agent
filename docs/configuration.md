@@ -10,10 +10,11 @@
 Update policy and maintenance-window fields are specified by [ADR-0022](adr/0022-update-authorization-and-maintenance-windows.md). They are validated and loaded for future authorization enforcement; the shared policy decision returns `manual`, `pending`, `authorized`, or `scheduled`, while discovery remains separate from installation.
 
 The optional `[observability.otlp]` section enables an embedded loopback OTLP/HTTP
-endpoint. Set `mode = "external"` and provide a collector base `endpoint` to
-forward logs, metrics, and traces, or set `mode = "console"` to print a
-sanitized representation in the deploy-agent log. The endpoint uses an
-OS-assigned port and is injected into the application when
+endpoint. Use `sinks = ["external"]` with a collector base `endpoint` to
+forward logs, metrics, and traces, `sinks = ["console"]` to print a sanitized
+representation in the deploy-agent log, or configure both sinks for fan-out.
+The legacy `mode = "console"` and `mode = "external"` forms remain supported.
+The endpoint uses an OS-assigned port and is injected into the application when
 `observability.inject-endpoint = true`. It accepts JSON and protobuf payloads,
 limits request size, and is disabled when the section is absent.
 
@@ -145,11 +146,11 @@ endpoint = "http://127.0.0.1:4318/v1/logs"
 # inject endpoint into the application as OTEL_EXPORTER_OTLP_ENDPOINT
 # inject-endpoint = true
 
-# Optional embedded OTLP endpoint. Choose "console" or "external".
+# Optional embedded OTLP endpoint. Configure one or both sinks.
 # [observability.otlp]
-# mode = "console"
+# sinks = ["console", "external"]
 # max-body-bytes = 1048576
-# endpoint = "https://collector.example.test" # required for mode = "external"
+# endpoint = "https://collector.example.test" # required when "external" is selected
 
 # Optional setup-dedicated Collector. The executable must match the digest.
 # [observability.collector]
