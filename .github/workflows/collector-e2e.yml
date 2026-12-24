@@ -66,6 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/managed-collector-e2e"
+          if [ "$RUNNER_OS" = "Windows" ]; then root=$(cygpath -u "$root"); fi
           mkdir -p "$root/collector"
           archive="$root/$COLLECTOR_ASSET"
           curl --fail --location --proto '=https' --tlsv1.2 \
@@ -127,6 +128,7 @@ jobs:
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/managed-collector-e2e"
+          if [ "$RUNNER_OS" = "Windows" ]; then root=$(cygpath -u "$root"); fi
           mkdir -p "$root/release"
           cp e2e-app/main.py e2e-app/README.md e2e-app/pyproject.toml e2e-app/uv.lock e2e-app/deploy-agent.toml "$root/release/"
           (
@@ -202,6 +204,7 @@ jobs:
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/managed-collector-e2e"
+          if [ "$RUNNER_OS" = "Windows" ]; then root=$(cygpath -u "$root"); fi
           mkdir -p "$root"
           collector_result=FAIL
           application_result=FAIL
