@@ -18,6 +18,7 @@ jobs:
   managed-collector:
     name: Managed Collector (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -173,10 +174,11 @@ jobs:
           cleanup() {
             if [ "$RUNNER_OS" = "Windows" ]; then
               taskkill //PID "$agent_pid" //T //F >/dev/null 2>&1 || true
+              # Git Bash may not reap a Windows process tree as its child.
             else
               kill -INT "$agent_pid" >/dev/null 2>&1 || true
+              wait "$agent_pid" >/dev/null 2>&1 || true
             fi
-            wait "$agent_pid" >/dev/null 2>&1 || true
             cp "$release_dir/service.log" "$root/service.log" 2>/dev/null || true
             grep -E 'otelcol.signal.*(logs|metrics|traces)|Resource(Logs|Metrics|Spans)|ScopeMetrics|ScopeSpans' "$root/serve.log" > "$root/collector-export.log" 2>/dev/null || true
             ps -ef > "$root/processes-after-stop.txt" 2>/dev/null || true
