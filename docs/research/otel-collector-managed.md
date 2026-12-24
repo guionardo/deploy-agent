@@ -1,6 +1,6 @@
 # Managed OpenTelemetry Collector deployment model
 
-Status: design accepted; implementation remains a separate issue.
+Status: lifecycle implemented; qualification artifacts pinned to `otelcol` v0.167.0.
 
 ## Recommendation
 
@@ -42,13 +42,27 @@ architectures. A setup must pin the exact Collector version, platform asset and
 SHA-256 digest; download and verification reuse the existing release trust
 boundary. The agent must never execute an unverified Collector artifact.
 
-The initial supported distribution should be selected by the configured
-exporters, not by convenience. `otelcol` is smaller but has a narrower
-component set; `otelcol-contrib` has broader third-party coverage and a larger
-security and update surface. A custom distribution built with the Collector
-builder can reduce that surface later, once the required receivers, processors,
-exporters and authenticators are known. The design does not silently choose an
-exporter or vendor backend.
+The first qualification uses the official core `otelcol` distribution at
+`v0.167.0`. The minimum configuration needs the OTLP receiver, health check,
+and debug exporter, so the core distribution is sufficient and avoids the
+broader component and update surface of `otelcol-contrib`. A custom
+distribution may be evaluated later once the required components are known.
+The selected release is published by the
+[official Collector releases repository](https://github.com/open-telemetry/opentelemetry-collector-releases/releases/tag/v0.167.0).
+
+The qualification pins these native assets and their SHA-256 digests:
+
+| Platform | Asset | SHA-256 |
+|---|---|---|
+| Linux amd64 | `otelcol_0.167.0_linux_amd64.tar.gz` | `e8a6ff7207221f7db70772c3eb9fdacee8d90153c8809fb34cfc2bf3037b02b2` |
+| Windows amd64 | `otelcol_0.167.0_windows_amd64.tar.gz` | `c6fc1269c202c9a9135912fba44e97433adc634a627eeeb9717e4b6043588b40` |
+| macOS amd64 | `otelcol_0.167.0_darwin_amd64.tar.gz` | `ec5111d435d523905863ab0a399dac36e852bb290967d508103ccda69110c44f` |
+| macOS arm64 | `otelcol_0.167.0_darwin_arm64.tar.gz` | `ba39677e0979803ea29252961bc8ba502031aa84c9efa3b568eb8b62dffc0e40` |
+
+Downloads use the release URL pattern
+`https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v0.167.0/<asset>`.
+The archive digest is checked before extraction and the extracted executable
+digest is checked again by the deploy-agent Collector supervisor.
 
 ## Configuration and security boundary
 

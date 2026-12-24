@@ -35,7 +35,7 @@ the bytes to acquire. See [ADR-0020](adr/0020-azure-devops-source-modes.md).
 
 ## Observability Collector managed by Deploy Agent
 
-Status: Embedded local endpoint, process resource metrics, and first managed lifecycle implemented; managed Collector qualification open
+Status: Embedded local endpoint, process resource metrics, and first managed lifecycle implemented; `otelcol` v0.167.0 qualification artifacts pinned
 
 Related: [REQ-014](requirements.md), [ADR-0014](adr/0014-observability-and-opentelemetry.md), [ADR-0023](adr/0023-managed-opentelemetry-collector-deployment.md), [ADR-0025](adr/0025-local-otlp-endpoint-sinks.md), [OpenTelemetry Collector](https://github.com/open-telemetry/opentelemetry-collector)
 
@@ -85,7 +85,9 @@ in [ADR-0023](adr/0023-managed-opentelemetry-collector-deployment.md): use an
 external Collector by default and make setup-dedicated native Collector
 management the first managed mode. Host-shared management remains deferred.
 The embedded endpoint is qualified by QS-025 and application process resource
-metrics by QS-026. The managed Collector lifecycle is covered by QS-022;
+metrics by QS-026. The managed Collector lifecycle is covered by QS-022. The
+first qualification uses the official core `otelcol` v0.167.0 assets and
+pinned digests documented in the [managed Collector design](research/otel-collector-managed.md);
 exporter-specific configuration, resource limits and TLS/secret rotation remain
 separate work.
 
