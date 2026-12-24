@@ -35,7 +35,7 @@ the bytes to acquire. See [ADR-0020](adr/0020-azure-devops-source-modes.md).
 
 ## Observability Collector managed by Deploy Agent
 
-Status: Embedded local endpoint and first managed lifecycle implemented; managed Collector qualification open
+Status: Embedded local endpoint, process resource metrics, and first managed lifecycle implemented; managed Collector qualification open
 
 Related: [REQ-014](requirements.md), [ADR-0014](adr/0014-observability-and-opentelemetry.md), [ADR-0023](adr/0023-managed-opentelemetry-collector-deployment.md), [ADR-0025](adr/0025-local-otlp-endpoint-sinks.md), [OpenTelemetry Collector](https://github.com/open-telemetry/opentelemetry-collector)
 
@@ -84,9 +84,10 @@ process and configuration surface. The accepted recommendation is documented
 in [ADR-0023](adr/0023-managed-opentelemetry-collector-deployment.md): use an
 external Collector by default and make setup-dedicated native Collector
 management the first managed mode. Host-shared management remains deferred.
-The embedded endpoint is qualified by QS-025. The managed Collector lifecycle
-is covered by QS-022; exporter-specific configuration, resource limits and
-TLS/secret rotation remain separate work.
+The embedded endpoint is qualified by QS-025 and application process resource
+metrics by QS-026. The managed Collector lifecycle is covered by QS-022;
+exporter-specific configuration, resource limits and TLS/secret rotation remain
+separate work.
 
 The optional `observability.inject-endpoint` setting can pass the selected local
 or configured endpoint to the application as `OTEL_EXPORTER_OTLP_ENDPOINT`;
@@ -109,7 +110,9 @@ deferred by ADR-0023 rather than being implementation requirements.
 
 QS-025 covers the embedded endpoint's dynamic loopback port, JSON/protobuf
 ingestion, console redaction, external forwarding, bounded requests, and clean
-shutdown. Add Linux, Windows, and macOS tests for the managed Collector's
+shutdown. QS-026 covers application CPU, resident memory, uptime, and restart
+metrics in the automated Linux E2E workflow. Add Linux, Windows, and macOS tests
+for the managed Collector's
 startup, readiness, restart, endpoint injection, shutdown, export failure,
 secret redaction, and resource limits under QS-022. Verify that application
 deployment and rollback continue when telemetry export is unavailable, while
