@@ -1,0 +1,215 @@
+name: Managed Collector qualification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "cmd/**"
+      - "internal/**"
+      - "go.mod"
+      - "go.sum"
+      - "docs/research/otel-collector-managed.md"
+      - ".github/workflows/collector-e2e.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  managed-collector:
+    name: Managed Collector (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: otelcol_0.167.0_linux_amd64.tar.gz
+            archive-sha256: e8a6ff7207221f7db70772c3eb9fdacee8d90153c8809fb34cfc2bf3037b02b2
+            executable: otelcol
+          - os: macos-15-intel
+            asset: otelcol_0.167.0_darwin_amd64.tar.gz
+            archive-sha256: ec5111d435d523905863ab0a399dac36e852bb290967d508103ccda69110c44f
+            executable: otelcol
+          - os: windows-latest
+            asset: otelcol_0.167.0_windows_amd64.tar.gz
+            archive-sha256: c6fc1269c202c9a9135912fba44e97433adc634a627eeeb9717e4b6043588b40
+            executable: otelcol.exe
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: guionardo/deploy-agent-example
+          path: e2e-app
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.8.17"
+      - name: Build the agent
+        shell: bash
+        run: |
+          set -euo pipefail
+          go build -o "$RUNNER_TEMP/deploy-agent.exe" ./cmd/deploy-agent
+      - name: Download and verify the Collector
+        shell: bash
+        env:
+          COLLECTOR_ASSET: ${{ matrix.asset }}
+          COLLECTOR_ARCHIVE_SHA256: ${{ matrix.archive-sha256 }}
+          COLLECTOR_EXECUTABLE: ${{ matrix.executable }}
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/managed-collector-e2e"
+          mkdir -p "$root/collector"
+          archive="$root/$COLLECTOR_ASSET"
+          curl --fail --location --proto '=https' --tlsv1.2 \
+            "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v0.167.0/$COLLECTOR_ASSET" \
+            --output "$archive"
+          printf '%s  %s\n' "$COLLECTOR_ARCHIVE_SHA256" "$archive" | sha256sum --check --status
+          tar -xzf "$archive" -C "$root/collector"
+          test -f "$root/collector/$COLLECTOR_EXECUTABLE"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            collector_binary=$(cygpath -w "$root/collector/$COLLECTOR_EXECUTABLE")
+            collector_config=$(cygpath -w "$root/collector/config.yaml")
+          else
+            collector_binary="$root/collector/$COLLECTOR_EXECUTABLE"
+            collector_config="$root/collector/config.yaml"
+          fi
+          collector_sha256=$(sha256sum "$root/collector/$COLLECTOR_EXECUTABLE" | awk '{print $1}')
+          {
+            printf 'collector_binary=%s\n' "$collector_binary"
+            printf 'collector_config=%s\n' "$collector_config"
+            printf 'collector_sha256=%s\n' "$collector_sha256"
+          } >> "$GITHUB_ENV"
+          {
+            printf 'extensions:\n'
+            printf '  health_check:\n'
+            printf '    endpoint: 127.0.0.1:13133\n'
+            printf 'receivers:\n'
+            printf '  otlp:\n'
+            printf '    protocols:\n'
+            printf '      http:\n'
+            printf '        endpoint: 127.0.0.1:4318\n'
+            printf 'exporters:\n'
+            printf '  debug:\n'
+            printf '    verbosity: basic\n'
+            printf 'service:\n'
+            printf '  extensions: [health_check]\n'
+            printf '  pipelines:\n'
+            printf '    logs:\n'
+            printf '      receivers: [otlp]\n'
+            printf '      exporters: [debug]\n'
+            printf '    metrics:\n'
+            printf '      receivers: [otlp]\n'
+            printf '      exporters: [debug]\n'
+            printf '    traces:\n'
+            printf '      receivers: [otlp]\n'
+            printf '      exporters: [debug]\n'
+          } > "$root/collector/config.yaml"
+      - name: Deploy through the managed Collector
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/managed-collector-e2e"
+          mkdir -p "$root/release"
+          cp e2e-app/main.py e2e-app/README.md e2e-app/pyproject.toml e2e-app/uv.lock e2e-app/deploy-agent.toml "$root/release/"
+          (
+            cd "$root/release"
+            zip -X -q "$root/release.zip" main.py README.md pyproject.toml uv.lock deploy-agent.toml
+          )
+          digest=$(sha256sum "$root/release.zip" | awk '{print $1}')
+          printf '%s\n' \
+            'schema-version = 1' \
+            '' \
+            '[setup]' \
+            'name = "collector-e2e"' \
+            '' \
+            '[source]' \
+            "sha256 = \"$digest\"" \
+            '' \
+            '[observability]' \
+            'inject-endpoint = true' \
+            '' \
+            '[observability.console-collector]' \
+            "command = ['$collector_binary', '--config', '$collector_config']" \
+            "sha256 = '$collector_sha256'" \
+            'endpoint = "http://127.0.0.1:4318"' \
+            'readiness = "http://127.0.0.1:13133/"' \
+            'max-restarts = 2' \
+            'backoff-ms = 100' > "$root/setup.toml"
+          "$RUNNER_TEMP/deploy-agent.exe" env set FASTAPI_OTEL_AUTO_CONFIGURE true --setup "$root/setup.toml"
+          "$RUNNER_TEMP/deploy-agent.exe" env set OTEL_SERVICE_NAME deploy-agent-example --setup "$root/setup.toml"
+          "$RUNNER_TEMP/deploy-agent.exe" env set OTEL_EXPORTER_OTLP_PROTOCOL http/json --setup "$root/setup.toml"
+          "$RUNNER_TEMP/deploy-agent.exe" validate --manifest "$root/release/deploy-agent.toml" --setup "$root/setup.toml"
+          "$RUNNER_TEMP/deploy-agent.exe" reconcile --artifact "$root/release.zip" --setup "$root/setup.toml"
+          "$RUNNER_TEMP/deploy-agent.exe" prepare --setup "$root/setup.toml"
+          release_dir=$("$RUNNER_TEMP/deploy-agent.exe" release list --setup "$root/setup.toml" | awk 'NR == 1 {print $3}')
+          test -n "$release_dir"
+          "$RUNNER_TEMP/deploy-agent.exe" serve --release "$release_dir" --setup "$root/setup.toml" --listen 127.0.0.1:18080 --port 0 > >(tee "$root/serve.log") 2>&1 &
+          agent_pid=$!
+          cleanup() {
+            if [ "$RUNNER_OS" = "Windows" ]; then
+              taskkill //PID "$agent_pid" //T //F >/dev/null 2>&1 || true
+            else
+              kill -INT "$agent_pid" >/dev/null 2>&1 || true
+            fi
+            wait "$agent_pid" >/dev/null 2>&1 || true
+            cp "$release_dir/service.log" "$root/service.log" 2>/dev/null || true
+            grep -E 'Resource(Logs|Metrics|Spans)|ScopeMetrics|ScopeSpans' "$root/serve.log" > "$root/collector-export.log" 2>/dev/null || true
+            ps -ef > "$root/processes-after-stop.txt" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          collector_ready=false
+          application_ready=false
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:13133/ >/dev/null; then collector_ready=true; fi
+            if curl --fail --silent http://127.0.0.1:18080/health >/dev/null; then application_ready=true; fi
+            if [ "$collector_ready" = true ] && [ "$application_ready" = true ]; then break; fi
+            sleep 1
+          done
+          test "$collector_ready" = true
+          test "$application_ready" = true
+          curl --fail --silent http://127.0.0.1:18080/ > "$root/root-response.json"
+          test "$(tr -d '\n' < "$root/root-response.json")" = '{"message":"Hello World"}'
+          for attempt in $(seq 1 15); do
+            if grep -Eq 'Resource(Logs|Metrics|Spans)|ScopeMetrics|ScopeSpans' "$root/serve.log"; then break; fi
+            sleep 1
+          done
+          grep -Eq 'Resource(Logs|Metrics|Spans)|ScopeMetrics|ScopeSpans' "$root/serve.log"
+      - name: Generate qualification report
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/managed-collector-e2e"
+          mkdir -p "$root"
+          collector_result=FAIL
+          application_result=FAIL
+          export_result=FAIL
+          if test -s "$root/serve.log"; then collector_result=PASS; fi
+          if test -s "$root/root-response.json" && grep -qxF '{"message":"Hello World"}' "$root/root-response.json"; then application_result=PASS; fi
+          if test -s "$root/collector-export.log"; then export_result=PASS; fi
+          {
+            printf '# Managed Collector E2E report\n\n'
+            printf '| Check | Result | Evidence |\n|---|---|---|\n'
+            printf '| Collector lifecycle | **%s** | [serve.log](serve.log) |\n' "$collector_result"
+            printf '| Application readiness | **%s** | [root-response.json](root-response.json) |\n' "$application_result"
+            printf '| Collector export | **%s** | [collector-export.log](collector-export.log) |\n' "$export_result"
+            printf '| Final processes | available | [processes-after-stop.txt](processes-after-stop.txt) |\n'
+          } > "$root/report.md"
+          cat "$root/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Collector evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: managed-collector-e2e-${{ matrix.os }}
+          path: ${{ runner.temp }}/managed-collector-e2e
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 7
