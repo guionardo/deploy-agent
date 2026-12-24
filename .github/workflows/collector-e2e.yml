@@ -133,7 +133,8 @@ jobs:
           cp e2e-app/main.py e2e-app/README.md e2e-app/pyproject.toml e2e-app/uv.lock e2e-app/deploy-agent.toml "$root/release/"
           (
             cd "$root/release"
-            zip -X -q "$root/release.zip" main.py README.md pyproject.toml uv.lock deploy-agent.toml
+            python -c 'import sys, zipfile; archive = zipfile.ZipFile(sys.argv[1], "w"); [archive.write(name) for name in sys.argv[2:]]; archive.close()' \
+              "$root/release.zip" main.py README.md pyproject.toml uv.lock deploy-agent.toml
           )
           digest=$(sha256sum "$root/release.zip" | awk '{print $1}')
           printf '%s\n' \
