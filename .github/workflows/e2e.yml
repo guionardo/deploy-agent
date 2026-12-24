@@ -139,6 +139,18 @@ jobs:
             --output "$root/health-after-error-response.json" \
             --write-out '%{http_code}' > "$root/health-after-error-status.txt"
           test "$(cat "$root/health-after-error-status.txt")" = 200
+          app_pid=$(ps -eo pid=,args= | awk -v release="$release_dir" '$0 ~ release && $0 ~ /main.py/ && $0 !~ /awk/ {print $1; exit}')
+          test -n "$app_pid"
+          kill -TERM "$app_pid"
+          restarted=false
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18080/health >/dev/null; then
+              restarted=true
+              break
+            fi
+            sleep 1
+          done
+          test "$restarted" = true
           resource_metrics_seen=false
           for attempt in $(seq 1 15); do
             if grep -Eq 'deploy_agent.application.(cpu.percent|memory.rss.bytes|uptime.seconds)' "$root/serve.log"; then
@@ -166,6 +178,7 @@ jobs:
           service_log_result=FAIL
           otel_console_result=FAIL
           resource_metrics_result=FAIL
+          restart_metric_result=FAIL
           counter_result=FAIL
           if grep -qxF '{"message":"Hello World"}' "$root/root-response.json" 2>/dev/null; then root_result=PASS; fi
           if test "$(cat "$root/health-status.txt" 2>/dev/null || true)" = 200; then health_result=PASS; fi
@@ -175,6 +188,7 @@ jobs:
           if test -s "$root/service.log"; then service_log_result=PASS; fi
           if grep -q 'OTEL_CONSOLE_EXPORT' "$root/serve.log" 2>/dev/null; then otel_console_result=PASS; fi
           if test -s "$root/resource-metrics.log"; then resource_metrics_result=PASS; fi
+          if grep -Eq '"name":"deploy_agent.application.restart.count".*"intValue":"[1-9][0-9]*"' "$root/resource-metrics.log" 2>/dev/null; then restart_metric_result=PASS; fi
           if grep -q '"key":"counter.value","value":{"intValue":"1"}' "$root/serve.log" 2>/dev/null && \
              grep -q '"key":"counter.value","value":{"intValue":"2"}' "$root/serve.log" 2>/dev/null && \
              grep -q '"key":"counter.value","value":{"intValue":"3"}' "$root/serve.log" 2>/dev/null; then counter_result=PASS; fi
@@ -198,6 +212,7 @@ jobs:
             printf '| Agent log | available | [serve.log](serve.log) |\n'
             printf '| OTEL console output | **%s** | [otel-console.log](otel-console.log) |\n' "$otel_console_result"
             printf '| Application resource metrics | **%s** | [resource-metrics.log](resource-metrics.log) |\n' "$resource_metrics_result"
+            printf '| Automatic restart metric | **%s** | [resource-metrics.log](resource-metrics.log) |\n' "$restart_metric_result"
             printf '| Running processes | available | [processes-while-running.txt](processes-while-running.txt) |\n'
             printf '| Final processes | available | [processes-after-stop.txt](processes-after-stop.txt) |\n\n'
             printf '## Build metadata\n\n'
@@ -218,7 +233,8 @@ jobs:
             printf '<tr><td>Application log</td><td><strong>%s</strong></td><td><a href="service.log">service.log</a></td></tr>' "$service_log_result"
             printf '<tr><td>Agent log</td><td>available</td><td><a href="serve.log">serve.log</a></td></tr>'
             printf '<tr><td>OTEL console output</td><td><strong>%s</strong></td><td><a href="otel-console.log">otel-console.log</a></td></tr>' "$otel_console_result"
-            printf '<tr><td>Application resource metrics</td><td><strong>%s</strong></td><td><a href="resource-metrics.log">resource-metrics.log</a></td></tr></table>' "$resource_metrics_result"
+            printf '<tr><td>Application resource metrics</td><td><strong>%s</strong></td><td><a href="resource-metrics.log">resource-metrics.log</a></td></tr>' "$resource_metrics_result"
+            printf '<tr><td>Automatic restart metric</td><td><strong>%s</strong></td><td><a href="resource-metrics.log">resource-metrics.log</a></td></tr></table>' "$restart_metric_result"
             printf '<h2>Build metadata</h2><pre><code>'
             sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' "$root/metadata.txt"
             printf '</code></pre>'
