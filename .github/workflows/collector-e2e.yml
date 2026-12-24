@@ -66,7 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/managed-collector-e2e"
-          if [ "$RUNNER_OS" = "Windows" ]; then root=$(cygpath -u "$root"); fi
+          if [ "$RUNNER_OS" = "Windows" ]; then root=$(printf '%s' "$root" | sed -e 's#\\#/#g' -e 's#^\([A-Za-z]\):#/\1#'); fi
           mkdir -p "$root/collector"
           archive="$root/$COLLECTOR_ASSET"
           curl --fail --location --proto '=https' --tlsv1.2 \
@@ -86,8 +86,8 @@ jobs:
           )
           test -f "$root/collector/$COLLECTOR_EXECUTABLE"
           if [ "$RUNNER_OS" = "Windows" ]; then
-            collector_binary=$(cygpath -w "$root/collector/$COLLECTOR_EXECUTABLE")
-            collector_config=$(cygpath -w "$root/collector/config.yaml")
+            collector_binary=$(printf '%s' "$root/collector/$COLLECTOR_EXECUTABLE" | sed -e 's#^/\([A-Za-z]\)/#\1:/#' -e 's#/#\\#g')
+            collector_config=$(printf '%s' "$root/collector/config.yaml" | sed -e 's#^/\([A-Za-z]\)/#\1:/#' -e 's#/#\\#g')
           else
             collector_binary="$root/collector/$COLLECTOR_EXECUTABLE"
             collector_config="$root/collector/config.yaml"
@@ -128,7 +128,7 @@ jobs:
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/managed-collector-e2e"
-          if [ "$RUNNER_OS" = "Windows" ]; then root=$(cygpath -u "$root"); fi
+          if [ "$RUNNER_OS" = "Windows" ]; then root=$(printf '%s' "$root" | sed -e 's#\\#/#g' -e 's#^\([A-Za-z]\):#/\1#'); fi
           mkdir -p "$root/release"
           cp e2e-app/main.py e2e-app/README.md e2e-app/pyproject.toml e2e-app/uv.lock e2e-app/deploy-agent.toml "$root/release/"
           (
@@ -204,7 +204,7 @@ jobs:
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/managed-collector-e2e"
-          if [ "$RUNNER_OS" = "Windows" ]; then root=$(cygpath -u "$root"); fi
+          if [ "$RUNNER_OS" = "Windows" ]; then root=$(printf '%s' "$root" | sed -e 's#\\#/#g' -e 's#^\([A-Za-z]\):#/\1#'); fi
           mkdir -p "$root"
           collector_result=FAIL
           application_result=FAIL
